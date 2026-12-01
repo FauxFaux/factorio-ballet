@@ -1,9 +1,9 @@
 {
   "provenance": {
-    "dataset": "Factorio 2.1.21 / Krastorio2 2.1.3 (enabled mods: docs/guides/INGEST.md)",
-    "rawSha256": "7ba414bbfb9b918c953ac7db18077c94a9cd7fbfd3905415aba9675b6da77447",
-    "staticSha256": "ba3bf83c4eb099d99149f6660be847aafe723dfef90be73ec5d451ab30e2a475",
-    "recipesSha256": "89fccbf79d05126466f95be0f99e9f2c745b213124ad1561866fc451f67fc90d",
+    "dataset": "Factorio 2.1.24 / Krastorio2 2.1.4 (enabled mods: docs/guides/INGEST.md)",
+    "rawSha256": "00ab6b0eb90e68e0553806adea8c1ea5f8332a4d622ecf0368db395fc2fb9ae1",
+    "staticSha256": "cf433990d45fc7e4791c3f10032bec06334922fdf5da63ce30b38aa23120c1b3",
+    "recipesSha256": "cb373e1ab921e438cd1ab9fd20128598d23b8a2c30dc0882103821f1e3487a35",
     "blueprintHashes": {
       "m1": "43ca5671a096c4187dadac4a0f07a233ddfaba181f4b3a9744c89c26728bd002",
       "m2": "eb79e9e6b80df83a1a194e0d7c3510903b766709828a9e06819196bc1779cf52"

@@ -126,7 +126,7 @@ export async function extract(
   };
   const data: MilestoneData = {
     provenance: {
-      dataset: 'Factorio 2.1.21 / Krastorio2 2.1.3 (enabled mods: docs/guides/INGEST.md)',
+      dataset: 'Factorio 2.1.24 / Krastorio2 2.1.4 (enabled mods: docs/guides/INGEST.md)',
       rawSha256: sha256(dump),
       staticSha256: sha256(await readFile('src/assets/dataset/k2/static.json', 'utf8')),
       recipesSha256: sha256(await readFile('src/assets/dataset/k2/recipes.json', 'utf8')),

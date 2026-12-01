@@ -20,6 +20,6 @@ export async function k2(): Promise<DatasetInput> {
   return {
     inserterPerformance: upstreamInserterPerformance,
     staticData: decodeStaticData(packed),
-    iconMap: iconsFromSheet(iconsUrl, iconsJson.default, 1056, 1056),
+    iconMap: iconsFromSheet(iconsUrl, iconsJson.default, 1088, 1088),
   };
 }

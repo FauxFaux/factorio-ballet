@@ -513,15 +513,17 @@ machine can run it, so a category turning up there means the two halves have dri
 
 ## Krastorio 2 (`k2`)
 
-The `k2` dataset was exported from `~/ins/factorio/2.1.21` with Krastorio2 2.1.3 and the install's
-enabled mods (including elevated rails, Bob's inserters, and RampantFixed). Run Factorio separately
-with `--dump-data`, `--dump-prototype-locale`, and `--dump-icon-sprites`; combining them only
-performs the first export. Then run
-`APP=~/ins/factorio/2.1.21 OUTPUT_DIR=src/assets/dataset/k2 node scripts/ingest-data.ts`. Generate
+The `k2` dataset was exported from `~/ins/factorio/2.1.24` with Krastorio2 2.1.4. The other enabled
+mods were elevated-rails 2.1.24, Krastorio2Assets 2.1.0, Krastorio2MenuSimulations 2.1.0,
+bobinserters 3.0.0, ChangeInserterDropLane 1.3.0, EditorExtensions 2.6.1, flib 0.17.2, Honk 5.2.1,
+and RampantFixed 2.3.8. Quality, Recycler, and Space Age were disabled. Run Factorio separately with
+`--dump-data`, `--dump-prototype-locale`, and `--dump-icon-sprites`; combining them only performs
+the first export. Then run
+`APP=~/ins/factorio/2.1.24 OUTPUT_DIR=src/assets/dataset/k2 node scripts/ingest-data.ts`. Generate
 sprites using the raw-types tool above, copy `icons.json`, and encode `icons.png` with
-`avifenc -s 0 -q 50 --qalpha 20` as `icons.avif`. The sheet is 1056×1056.
+`avifenc -s 0 -q 50 --qalpha 20` as `icons.avif`. The sheet is 1088×1088.
 
-This export has 520 regular plus 10 synthetic recipes, 36 machines, and 446 resources. Known ingest
+This export has 561 regular plus 10 synthetic recipes, 36 machines, and 487 resources. Known ingest
 diagnostics: `kr-vehicle-fuel` has no live item fuel; coke liquefaction omits the catalyst share for
-its 25 light oil; 33 recipes/resources have no progression route. These are preserved as exported,
+its 25 light oil; 115 recipes/resources have no progression route. These are preserved as exported,
 without dataset-specific corrections.

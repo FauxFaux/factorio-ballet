@@ -199,12 +199,12 @@ are capability milestones, not proof of research actually completed in a particu
 
 ## Regeneration and evidence
 
-The export is the K2 dataset documented in [INGEST.md](../guides/INGEST.md): Factorio 2.1.21,
-Krastorio2 2.1.3, and that installation's enabled mods. Regenerate after changing blueprints,
+The export is the K2 dataset documented in [INGEST.md](../guides/INGEST.md): Factorio 2.1.24,
+Krastorio2 2.1.4, and that installation's enabled mods. Regenerate after changing blueprints,
 supported routes, or the export:
 
 ```bash
-APP=~/ins/factorio/2.1.21 node scripts/k2-milestones.ts --refresh
+APP=~/ins/factorio/2.1.24 node scripts/k2-milestones.ts --refresh
 npm run format
 ```
 

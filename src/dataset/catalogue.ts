@@ -12,7 +12,7 @@ interface DatasetCatalogueEntry {
 /** Keep this module free of dataset assets so the chooser can render before they load. */
 export const datasetCatalogue = {
   k2: {
-    label: 'k2',
+    label: 'Krastorio 2',
     load: async () => k2(),
   },
   'bobang-ju7': {
