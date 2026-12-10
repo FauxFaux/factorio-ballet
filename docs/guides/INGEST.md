@@ -511,16 +511,30 @@ Drop either test and that one pump emits its 1500 water/s twice. The completenes
 is the existing "recipe categories with no machine" line — a synthetic recipe is only emitted when a
 machine can run it, so a category turning up there means the two halves have drifted apart.
 
+## Assembler inventory slot order
+
+Factorio can reorder item ingredients between `data.raw` and the runtime recipe. For blueprint
+inventory requests, the ingester reads `script-output/ingredient-order.json` when present. Generate
+it with the same Factorio version, enabled mods, and startup settings used for the raw dump. Copy
+[the ingredient-order scenario](../../scripts/ingest/ingredient-order/) into the Factorio write-data
+directory's `scenarios/` folder, then run Factorio with `--test-scenario ingredient-order`. The
+scenario writes the file and exits. If you use a different write-data directory for the runtime
+export, copy the file next to `data-raw-dump.json` before running the ingester.
+
+The ingester checks that the runtime item list matches the raw recipe's item ingredients and stores
+slot order for recipes that differ. Existing datasets without a runtime export use their raw item
+order for blueprint requests.
+
 ## Krastorio 2 (`k2`)
 
 The `k2` dataset was exported from `~/ins/factorio/2.1.24` with Krastorio2 2.1.4. The other enabled
 mods were elevated-rails 2.1.24, Krastorio2Assets 2.1.0, Krastorio2MenuSimulations 2.1.0,
 bobinserters 3.0.0, ChangeInserterDropLane 1.3.0, EditorExtensions 2.6.1, flib 0.17.2, Honk 5.2.1,
-and RampantFixed 2.3.8. Quality, Recycler, and Space Age were disabled. Run Factorio separately with
-`--dump-data`, `--dump-prototype-locale`, and `--dump-icon-sprites`; combining them only performs
-the first export. Then run
-`APP=~/ins/factorio/2.1.24 OUTPUT_DIR=src/assets/dataset/k2 node scripts/ingest-data.ts`. Generate
-sprites using the raw-types tool above, copy `icons.json`, and encode `icons.png` with
+and RampantFixed 2.3.8. Quality, Recycler, and Space Age were disabled. Export the assembler
+inventory slot order as described above, and run Factorio separately with `--dump-data`,
+`--dump-prototype-locale`, and `--dump-icon-sprites`; combining them only performs the first export.
+Then run `APP=~/ins/factorio/2.1.24 OUTPUT_DIR=src/assets/dataset/k2 node scripts/ingest-data.ts`.
+Generate sprites using the raw-types tool above, copy `icons.json`, and encode `icons.png` with
 `avifenc -s 0 -q 50 --qalpha 20` as `icons.avif`. The sheet is 1088×1088.
 
 This export has 561 regular plus 10 synthetic recipes, 36 machines, and 487 resources. Known ingest

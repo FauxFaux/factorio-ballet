@@ -270,8 +270,8 @@
   height: 1.7778rem;
 }
 
-/* the one control on a search result: put this recipe in the cell being worked on */
-.recipe-add {
+.recipe-add,
+.recipe-copy {
   flex-shrink: 0;
   font: inherit;
   line-height: 1;
@@ -283,10 +283,22 @@
   cursor: pointer;
 }
 
-.recipe-add:hover {
+.recipe-add:hover,
+.recipe-copy:hover {
   color: var(--text-h);
   background: var(--accent-bg);
   border-color: var(--accent-border);
+}
+
+.recipe-copy {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.2rem;
+}
+
+.recipe-copy svg {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
 .recipe-add.is-in-cell {

@@ -1,4 +1,3 @@
-import { strToU8, zlibSync } from 'fflate';
 import threePathString from '../../docs/blueprints/3x-train-layout.base64?raw';
 import emptyGridString from '../../docs/blueprints/empty-grid-v0.base64?raw';
 import fourPathString from '../../docs/blueprints/4x-train-layout.base64?raw';
@@ -14,6 +13,8 @@ import {
 } from './decode.ts';
 import { buildRailGraph, findRailAlignment } from './rail.ts';
 import { buildStackedTrain } from './stacked-rail-blueprint.ts';
+
+export { encodeBlueprintDocument } from './decode.ts';
 
 const emptyGrid = blueprintFrom(decodeDocument(emptyGridString));
 const threePath = blueprintFrom(decodeDocument(threePathString));
@@ -53,14 +54,6 @@ export function buildRailBrick(inputStations: number, outputStations: number): B
   }
 
   return { blueprint };
-}
-
-/** Encode a complete Factorio blueprint document for pasting into the game. */
-export function encodeBlueprintDocument(document: BlueprintDocument): string {
-  const compressed = zlibSync(strToU8(JSON.stringify(document)), { level: 9 });
-  let binary = '';
-  for (const byte of compressed) binary += String.fromCharCode(byte);
-  return `0${btoa(binary)}`;
 }
 
 function stationFan(stationCount: number): Blueprint {

@@ -3,13 +3,13 @@
     "dataset": "Factorio 2.1.24 / Krastorio2 2.1.4 (enabled mods: docs/guides/INGEST.md)",
     "rawSha256": "00ab6b0eb90e68e0553806adea8c1ea5f8332a4d622ecf0368db395fc2fb9ae1",
     "staticSha256": "cf433990d45fc7e4791c3f10032bec06334922fdf5da63ce30b38aa23120c1b3",
-    "recipesSha256": "cb373e1ab921e438cd1ab9fd20128598d23b8a2c30dc0882103821f1e3487a35",
+    "recipesSha256": "b7ff9f650eaea8d34b270e63989681b2ff7112da94bc5b9d2fe8b7ee78a2677c",
     "sources": {
       "snapshot": "docs/milestones/k2-data.json",
       "static": "src/assets/dataset/k2/static.json",
       "recipes": "src/assets/dataset/k2/recipes.json"
     },
-    "snapshotSha256": "99c528b109a8a6afea11b6da7edc9715407a1b72abe316a3e5062879b7451117",
+    "snapshotSha256": "ca1558d52aebb80919b58854d8bd357ab139c1596aa528cbc6dab38b03292d40",
     "blueprintHashes": {
       "ma1": "6133e5d1ad12ab8c5eef4e3b52291ed61f1a5734f548807e3914314627bfc040",
       "ma2": "9821b18e65387bc0729ff8de32471dcbabc9a0499f50e916dc05f2a50fd6dd58",

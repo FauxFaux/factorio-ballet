@@ -1,4 +1,7 @@
 import './recipe.css';
+import { CheckIcon, CopyIcon, XIcon } from '@primer/octicons-react';
+import { encodeBlueprintDocument, type BlueprintDocument } from '../bp/decode.ts';
+import { buildRecipeBlueprint } from '../bp/recipe-blueprint.ts';
 import type { MachineId, ResourceId } from '../types.ts';
 import { useState } from 'preact/hooks';
 import type { RecipeMatch } from '../data/search.ts';
@@ -74,6 +77,12 @@ export function RecipeCard({
   const fueled = fueledRecipe(recipe, machine, fuel, effects);
   const { ins, outs } = recipeFlows(fueled, machines, speed);
 
+  const blueprintMachines = machines.filter(({ machine }) => machine.item);
+  const blueprintMachine =
+    blueprintMachines.find(({ id }) => id === selectedMachine) ??
+    defaultMachine(blueprintMachines, progress);
+  const blueprint = blueprintMachine && buildRecipeBlueprint(ds.data, id, recipe, blueprintMachine);
+
   const classes = ['recipe-card'];
   if (
     hoveredMachine !== undefined ||
@@ -98,6 +107,7 @@ export function RecipeCard({
         </span>
         {recipe.synthetic ? <SyntheticChip /> : null}
         <span class="recipe-duration">{(recipe.duration / speed).toFixed(DURATION_DIGITS)}s</span>
+        {blueprint ? <CopyRecipeBlueprint key={blueprintMachine?.id} document={blueprint} /> : null}
         {onAdd ? <AddToCell onAdd={() => onAdd(selectedMachine)} inCell={inCell ?? false} /> : null}
       </div>
       <div class="recipe-flows-fold">
@@ -330,6 +340,35 @@ function ProductivityChip({ allowed }: { allowed: boolean }) {
         ✔
       </span>
     </span>
+  );
+}
+
+function CopyRecipeBlueprint({ document }: { document: BlueprintDocument }) {
+  const [status, setStatus] = useState<'ready' | 'copied' | 'failed'>('ready');
+  const label =
+    status === 'copied'
+      ? 'Blueprint copied'
+      : status === 'failed'
+        ? 'Copy failed. Retry crafting blueprint'
+        : 'Copy crafting blueprint';
+  const Icon = status === 'copied' ? CheckIcon : status === 'failed' ? XIcon : CopyIcon;
+  return (
+    <button
+      type="button"
+      class="recipe-copy"
+      title={label}
+      aria-label={label}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(encodeBlueprintDocument(document));
+          setStatus('copied');
+        } catch {
+          setStatus('failed');
+        }
+      }}
+    >
+      <Icon aria-hidden="true" />
+    </button>
   );
 }
 

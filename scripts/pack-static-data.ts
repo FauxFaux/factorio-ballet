@@ -28,6 +28,7 @@ export function packStaticData(data: StaticData): StaticDataPacked {
             t: ingredient.temperature && packTemperature(ingredient.temperature),
             f: ingredient.fluidboxIndex,
           })),
+          io: recipe.itemIngredientOrder,
           p: recipe.products.map((product) => ({
             r: resourceIndex(product.resource),
             a: packAmount(product.amount),

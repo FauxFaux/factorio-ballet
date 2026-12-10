@@ -67,6 +67,7 @@ export type StaticDataPacked = {
     {
       h?: string;
       i: PackedIngredient[];
+      io?: number[];
       p: PackedProduct[];
       d: number;
       c: string[];
@@ -218,6 +219,8 @@ export type InserterCapacityBonus = [number, number, number];
 export interface Recipe {
   human?: string;
   ingredients: Ingredient[];
+  /** Indices into ingredients in crafter inventory order, when different from the raw item order. */
+  itemIngredientOrder?: number[];
   products: Product[];
   duration: number;
 

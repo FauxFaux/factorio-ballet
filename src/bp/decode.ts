@@ -1,4 +1,4 @@
-import { strFromU8, unzlibSync } from 'fflate';
+import { strFromU8, strToU8, unzlibSync, zlibSync } from 'fflate';
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
 
@@ -51,6 +51,7 @@ export interface Entity {
   control_behavior?: JsonObject;
   items?: JsonValue;
   recipe?: string;
+  recipe_quality?: string;
   inventory?: JsonObject;
   tags?: JsonObject;
   type?: 'input' | 'output';
@@ -126,6 +127,14 @@ export interface BlueprintBook {
 }
 
 export type BlueprintDocument = { blueprint: Blueprint } | { blueprint_book: BlueprintBook };
+
+/** Encode a complete Factorio blueprint document for pasting into the game. */
+export function encodeBlueprintDocument(document: BlueprintDocument): string {
+  const compressed = zlibSync(strToU8(JSON.stringify(document)), { level: 9 });
+  let binary = '';
+  for (const byte of compressed) binary += String.fromCharCode(byte);
+  return `0${btoa(binary)}`;
+}
 
 /** Decode a Factorio version-0 string while retaining its JSON wrapper. */
 export function decodeDocument(data: string): BlueprintDocument {

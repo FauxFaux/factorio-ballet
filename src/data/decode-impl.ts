@@ -39,6 +39,7 @@ export function decodeStaticData(data: StaticDataPacked): StaticData {
             temperature: ingredient.t && decodeTemperature(ingredient.t),
             fluidboxIndex: ingredient.f,
           })),
+          ...(recipe.io && { itemIngredientOrder: recipe.io }),
           products: recipe.p.map((product) => ({
             resource: resourceId(product.r),
             amount: decodeAmount(product.a),

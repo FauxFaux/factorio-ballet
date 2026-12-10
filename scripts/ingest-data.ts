@@ -2,6 +2,8 @@
 
 import { resolve } from 'node:path';
 import * as fs from 'node:fs/promises';
+import * as z from 'zod/mini';
+import { isItem } from '../src/types.ts';
 import type { BoundingBox, Color, FluidBox, RawData } from 'factorio-raw-types/prototypes';
 import { ITEM_KEYS } from './raw-keys.ts';
 import { arr, effectLimits, isProduced, RIngredient, RLocale, RProduct } from './raw-validators.ts';
@@ -55,9 +57,8 @@ async function main() {
   const so = resolve(app ?? '.', 'script-output');
   const read = async (p: string): Promise<unknown> =>
     JSON.parse(await fs.readFile(resolve(so, p), 'utf-8'));
-  const localeFiles = await fs
-    .readdir(so)
-    .then((files) => files.filter((f) => f.endsWith('-locale.json')));
+  const files = await fs.readdir(so);
+  const localeFiles = files.filter((f) => f.endsWith('-locale.json'));
   const locales: Record<string, RLocale> = Object.fromEntries(
     await Promise.all(
       localeFiles.map(async (f): Promise<[string, RLocale]> => [
@@ -68,6 +69,12 @@ async function main() {
   );
   const v = (await read('data-raw-dump.json')) as RawData;
   const recipes = handleRecipes(v.recipe, locales);
+  if (files.includes('ingredient-order.json')) {
+    const order = z
+      .record(z.string(), z.array(z.string()))
+      .parse(await read('ingredient-order.json'));
+    applyItemIngredientOrder(recipes, order);
+  }
   const machines = handleMachines(v, locales);
   addSynthetic(v, recipes, machines, locales);
   const modules = handleModules(v);
@@ -206,6 +213,36 @@ async function main() {
     resolve(outputDir ?? '.', outputDir ? 'recipes.json' : 'static-recipes.json'),
     JSON.stringify({ recipes: packedRecipes }),
   );
+}
+
+/**
+ * The runtime can reorder solid ingredients while loading prototypes. Keep the raw order for
+ * recipe analysis and record the permutation separately for inventory requests.
+ */
+function applyItemIngredientOrder(
+  recipes: Record<string, Recipe>,
+  order: Record<string, string[]>,
+) {
+  for (const [id, recipe] of Object.entries(recipes)) {
+    const itemIndices = new Map<string, number>();
+    for (const [index, { resource }] of recipe.ingredients.entries()) {
+      if (isItem(resource)) itemIndices.set(resource.slice('item:'.length), index);
+    }
+
+    const runtimeItems = order[id] ?? [];
+    const indices = runtimeItems.map((item) => itemIndices.get(item));
+    if (
+      indices.length !== itemIndices.size ||
+      !indices.every((index) => index !== undefined) ||
+      new Set(indices).size !== indices.length
+    ) {
+      throw new Error(`Runtime ingredient order does not match the raw ingredients for ${id}`);
+    }
+    const rawIndices = [...itemIndices.values()];
+    if (indices.some((index, slot) => index !== rawIndices[slot])) {
+      recipe.itemIngredientOrder = indices;
+    }
+  }
 }
 
 /**
