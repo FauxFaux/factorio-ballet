@@ -1,0 +1,69 @@
+{
+  "blueprint": {
+    "icons": [
+      {
+        "signal": {
+          "name": "assembling-machine-2"
+        },
+        "index": 1
+      },
+      {
+        "signal": {
+          "name": "fast-underground-belt"
+        },
+        "index": 2
+      },
+      {
+        "signal": {
+          "type": "virtual",
+          "name": "signal-1"
+        },
+        "index": 3
+      }
+    ],
+    "entities": [
+      {
+        "entity_number": 1,
+        "name": "assembling-machine-2",
+        "position": {
+          "x": 986.5,
+          "y": -339.5
+        },
+        "recipe": "fast-underground-belt",
+        "recipe_quality": "normal",
+        "items": [
+          {
+            "id": {
+              "name": "fast-transport-belt"
+            },
+            "items": {
+              "in_inventory": [
+                {
+                  "inventory": 2,
+                  "stack": 0,
+                  "count": 100
+                }
+              ]
+            }
+          },
+          {
+            "id": {
+              "name": "underground-belt"
+            },
+            "items": {
+              "in_inventory": [
+                {
+                  "inventory": 2,
+                  "stack": 1,
+                  "count": 50
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "item": "blueprint",
+    "version": 562954249961473
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "blueprint": {
+    "icons": [
+      {
+        "signal": {
+          "name": "burner-mining-drill"
+        },
+        "index": 1
+      },
+      {
+        "signal": {
+          "name": "stone-furnace"
+        },
+        "index": 2
+      }
+    ],
+    "entities": [
+      {
+        "entity_number": 1,
+        "name": "small-electric-pole",
+        "position": {
+          "x": -21.5,
+          "y": 10.5
+        }
+      },
+      {
+        "entity_number": 2,
+        "name": "small-electric-pole",
+        "position": {
+          "x": -19.5,
+          "y": -9.5
+        }
+      },
+      {
+        "entity_number": 3,
+        "name": "small-electric-pole",
+        "position": {
+          "x": -19.5,
+          "y": -3.5
+        }
+      },
+      {
+        "entity_number": 4,
+        "name": "small-electric-pole",
+        "position": {
+          "x": -19.5,
+          "y": 3.5
+        }
+      },
+      {
+        "entity_number": 5,
+        "name": "burner-mining-drill",
+        "position": {
+          "x": 17,
+          "y": -26
+        },
+        "direction": 8
+      },
+      {
+        "entity_number": 6,
+        "name": "stone-furnace",
+        "position": {
+          "x": 17,
+          "y": -24
+        },
+        "recipe": "iron-plate",
+        "recipe_quality": "normal"
+      },
+      {
+        "entity_number": 7,
+        "name": "burner-mining-drill",
+        "position": {
+          "x": 19,
+          "y": -26
+        },
+        "direction": 8
+      },
+      {
+        "entity_number": 8,
+        "name": "stone-furnace",
+        "position": {
+          "x": 19,
+          "y": -24
+        },
+        "recipe": "iron-plate",
+        "recipe_quality": "normal"
+      },
+      {
+        "entity_number": 9,
+        "name": "burner-mining-drill",
+        "position": {
+          "x": 21,
+          "y": -26
+        },
+        "direction": 8
+      },
+      {
+        "entity_number": 10,
+        "name": "stone-furnace",
+        "position": {
+          "x": 21,
+          "y": -24
+        },
+        "recipe": "iron-plate",
+        "recipe_quality": "normal"
+      },
+      {
+        "entity_number": 11,
+        "name": "burner-mining-drill",
+        "position": {
+          "x": 23,
+          "y": -26
+        },
+        "direction": 8
+      },
+      {
+        "entity_number": 12,
+        "name": "stone-furnace",
+        "position": {
+          "x": 23,
+          "y": -24
+        },
+        "recipe": "iron-plate",
+        "recipe_quality": "normal"
+      },
+      {
+        "entity_number": 13,
+        "name": "burner-mining-drill",
+        "position": {
+          "x": 25,
+          "y": -26
+        },
+        "direction": 8
+      },
+      {
+        "entity_number": 14,
+        "name": "stone-furnace",
+        "position": {
+          "x": 25,
+          "y": -24
+        },
+        "recipe": "iron-plate",
+        "recipe_quality": "normal"
+      },
+      {
+        "entity_number": 15,
+        "name": "stone-furnace",
+        "position": {
+          "x": 56,
+          "y": -8
+        },
+        "recipe": "copper-plate",
+        "recipe_quality": "normal"
+      },
+      {
+        "entity_number": 16,
+        "name": "burner-mining-drill",
+        "position": {
+          "x": 58,
+          "y": -8
+        },
+        "direction": 12
+      }
+    ],
+    "wires": [
+      [1, 5, 4, 5],
+      [2, 5, 3, 5],
+      [3, 5, 4, 5]
+    ],
+    "item": "blueprint",
+    "version": 562954249764875
+  }
+}
