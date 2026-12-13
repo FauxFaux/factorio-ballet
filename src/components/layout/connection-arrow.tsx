@@ -5,19 +5,17 @@ import { useDataset } from '../../dataset/context.tsx';
 import { iconSprite } from '../icon.tsx';
 
 /** A flow arrow centred on a connection endpoint, with its resource just inside the entity. */
-export function ConnectionArrow({
+function ConnectionArrow({
   point,
   angle,
   side,
   resource,
-  scale = 1,
   showIcon = true,
 }: {
   point: Position;
   angle: number;
   side: 'input' | 'output';
   resource: ResourceId;
-  scale?: number;
   showIcon?: boolean;
 }) {
   const { data, iconMap } = useDataset();
@@ -28,21 +26,21 @@ export function ConnectionArrow({
   );
   const offset = side === 'input' ? 2 : -2;
   const radians = (angle * Math.PI) / 180;
-  const iconX = point.x + Math.cos(radians) * offset * scale;
-  const iconY = point.y + Math.sin(radians) * offset * scale;
+  const iconX = point.x + Math.cos(radians) * offset;
+  const iconY = point.y + Math.sin(radians) * offset;
   return (
     <g class="cell-layout-connection-arrow" data-flow-direction={side} data-resource={resource}>
       <title>{`${side === 'input' ? 'In' : 'Out'}: ${resourceName(data, resource)}`}</title>
       <path
-        transform={`translate(${point.x} ${point.y}) rotate(${angle}) scale(${scale})`}
+        transform={`translate(${point.x} ${point.y}) rotate(${angle})`}
         d="M 0.8 0 L -0.7 -0.65 L -0.7 0.65 Z"
       />
       {showIcon && (
         <svg
-          x={iconX - scale * 0.65}
-          y={iconY - scale * 0.65}
-          width={scale * 1.3}
-          height={scale * 1.3}
+          x={iconX - 0.65}
+          y={iconY - 0.65}
+          width={1.3}
+          height={1.3}
           viewBox={`${spriteX} ${spriteY} 32 32`}
           aria-hidden="true"
         >
@@ -63,13 +61,7 @@ export interface ConnectionArrowPoint {
 }
 
 /** Adjacent endpoints on one entity share an icon, including chains of neighbouring lanes. */
-export function ConnectionArrows({
-  arrows,
-  scale = 1,
-}: {
-  arrows: ConnectionArrowPoint[];
-  scale?: number;
-}) {
+export function ConnectionArrows({ arrows }: { arrows: ConnectionArrowPoint[] }) {
   const remaining = new Set(arrows.map((_, index) => index));
   const icons = new Set<number>();
   while (remaining.size) {
@@ -85,7 +77,7 @@ export function ConnectionArrows({
           arrow.resource === other.resource &&
           arrow.side === other.side &&
           Math.abs(((arrow.angle - other.angle + 540) % 360) - 180) < 1 &&
-          Math.hypot(arrow.point.x - other.point.x, arrow.point.y - other.point.y) <= 1.5 * scale
+          Math.hypot(arrow.point.x - other.point.x, arrow.point.y - other.point.y) <= 1.5
         ) {
           remaining.delete(index);
           group.push(index);
@@ -109,7 +101,7 @@ export function ConnectionArrows({
   return (
     <>
       {arrows.map((arrow, index) => (
-        <ConnectionArrow key={arrow.id} {...arrow} scale={scale} showIcon={icons.has(index)} />
+        <ConnectionArrow key={arrow.id} {...arrow} showIcon={icons.has(index)} />
       ))}
     </>
   );
