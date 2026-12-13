@@ -1,11 +1,4 @@
-import {
-  CpModel,
-  LinearExpr,
-  sum,
-  type IntVar,
-  type BoolVar,
-  type CpResult,
-} from 'or-tools-wasm/cp-sat';
+import type { IntVar, BoolVar, CpResult } from 'cp-sat-wasm';
 import { bobSwings } from './geometry.ts';
 import { pointKey, type BobTransportData } from './problem-data.ts';
 import {
@@ -17,6 +10,8 @@ import {
   type Point,
 } from './types.ts';
 import type { ResourceId } from '../../types.ts';
+
+const { CpModel, LinearExpr, sum } = await import('cp-sat-wasm');
 
 const total = (values: Iterable<IntVar>) => LinearExpr.from(sum(values));
 

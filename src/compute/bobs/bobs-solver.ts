@@ -1,15 +1,4 @@
-import {
-  CpModel,
-  sum as linearSum,
-  LinearExpr,
-  type BoolVar,
-  type IntVar,
-  type IntervalVar,
-  CpSat,
-  CpSolverStatus,
-  setCloudNoticeEnabled,
-  type CpResult,
-} from 'or-tools-wasm/cp-sat';
+import type { BoolVar, IntVar, IntervalVar, CpResult } from 'cp-sat-wasm';
 import { bobSwings, classicSwings } from './geometry.ts';
 import { defaultClassicOptions, type ClassicOptions } from './classic-options.ts';
 import { validateBobLayout } from './validate.ts';
@@ -28,6 +17,15 @@ import { checkBobInput } from './input.ts';
 export { solveBobLayout } from './staged-solver.ts';
 export { solveBobPairedLayout } from './paired-solver.ts';
 import { itemOnlyBobProblem } from './item-problem.ts';
+
+const {
+  CpModel,
+  sum: linearSum,
+  LinearExpr,
+  CpSat,
+  CpSolverStatus,
+  setCloudNoticeEnabled,
+} = await import('cp-sat-wasm');
 
 type Rect = { x: IntVar; y: IntVar; width: IntVar; height: IntVar; present: BoolVar };
 

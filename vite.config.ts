@@ -12,13 +12,14 @@ export default defineConfig(({ mode }) => ({
   server: { headers: isolationHeaders },
   preview: { headers: isolationHeaders },
   worker: { format: 'es' },
-  optimizeDeps: { exclude: ['or-tools-wasm'] },
+  optimizeDeps: { exclude: ['cp-sat-wasm'] },
   plugins: [
     preact(),
     preload({
-      shouldPreload: ({ fileName }) =>
-        !fileName.startsWith('assets/factoriolab-bobang-hash-') &&
-        !fileName.startsWith('assets/bobs-solver-'),
+      shouldPreload: (output) =>
+        !output.fileName.startsWith('assets/factoriolab-bobang-hash-') &&
+        !output.fileName.startsWith('assets/bobs-solver-') &&
+        !(output.type === 'chunk' && output.facadeModuleId?.includes('/node_modules/cp-sat-wasm/')),
     }),
     injectIcons(),
     copyKnownVersions(),

@@ -1,6 +1,7 @@
-import { CpModel, CpSat, setCloudNoticeEnabled } from 'or-tools-wasm/cp-sat';
 import { describe, expect, it } from 'vitest';
 import { addBobPlacementSymmetry } from '../../src/compute/bobs/placement-symmetry.ts';
+
+const { CpModel, CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 
 type Shape = { x: number; y: number; w: number; h: number };
 type World = { width: number; height: number; rectangles: Shape[] };

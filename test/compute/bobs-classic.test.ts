@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CpSat, setCloudNoticeEnabled } from 'or-tools-wasm/cp-sat';
 import { buildClassicModel, solveClassicLayout } from '../../src/compute/bobs/bobs-solver.ts';
 import { classicSwings } from '../../src/compute/bobs/geometry.ts';
 import { validateBobLayout } from '../../src/compute/bobs/validate.ts';
 import type { BobProblem } from '../../src/compute/bobs/types.ts';
+
+const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 
 setCloudNoticeEnabled(false);
 const simple: BobProblem = {

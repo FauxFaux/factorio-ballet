@@ -286,7 +286,7 @@ The solver is dynamically imported and uses the package's worker executor to kee
 responsive. Removing the layout, changing the cell, rerunning, or pressing Stop aborts the previous
 job. Solve mode and search settings/results are transient; only the layout type is persisted.
 
-The [or-tools-wasm browser runtime](https://github.com/Axelwickm/or-tools-wasm#browser-requirements)
+The [CP-SAT browser runtime](https://github.com/Axelwickm/or-tools-wasm#browser-requirements)
 requires cross-origin isolation, even with one solver worker. Vite development and preview are
 configured with these headers. Production hosting must also serve them on the page, for example in
 the nginx location serving this application:

@@ -1,5 +1,5 @@
 import { bobSolverWorkers } from './solver-workers.ts';
-import { CpSat, CpSolverStatus, setCloudNoticeEnabled, type CpResult } from 'or-tools-wasm/cp-sat';
+import type { CpResult } from 'cp-sat-wasm';
 import { buildBobPlacement } from './placement.ts';
 import { buildBobTransport, BobTransportTimeout } from './transport.ts';
 import { bobTransportData, portKey } from './problem-data.ts';
@@ -14,6 +14,8 @@ import {
   type BobProblem,
   type BobResult,
 } from './types.ts';
+
+const { CpSat, CpSolverStatus, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 
 const isStatus = (result: CpResult, status: keyof typeof CpSolverStatus) =>
   result.status === status || result.status === CpSolverStatus[status];

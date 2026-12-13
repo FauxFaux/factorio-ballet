@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CpSat, setCloudNoticeEnabled } from 'or-tools-wasm/cp-sat';
 import { buildBobModel, solveBobLayout } from '../../src/compute/bobs/bobs-solver.ts';
 import { bobCapacity, bobCycleSeconds, bobSwings } from '../../src/compute/bobs/geometry.ts';
 import { validateBobLayout } from '../../src/compute/bobs/validate.ts';
@@ -10,6 +9,8 @@ import { noChoice } from '../../src/data/index.ts';
 import { solveCell } from '../../src/solve/index.ts';
 import { defaultBobOptions } from '../../src/compute/bobs/types.ts';
 import { cellInterface, type Cell } from '../../src/cell.ts';
+
+const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 
 const problem: BobProblem = {
   machines: [

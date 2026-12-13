@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CpModel, CpResult, CpSat, setCloudNoticeEnabled } from 'or-tools-wasm/cp-sat';
 import { solveBobLayout } from '../../src/compute/bobs/staged-solver.ts';
 import { buildBobPlacement } from '../../src/compute/bobs/placement.ts';
 import { buildBobTransport, BobTransportTimeout } from '../../src/compute/bobs/transport.ts';
@@ -12,6 +11,8 @@ import {
   type BobLayout,
   type BobProblem,
 } from '../../src/compute/bobs/types.ts';
+
+const { CpModel, CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 
 const problem: BobProblem = {
   machines: [
@@ -55,11 +56,12 @@ describe('Bob placement refinement', () => {
   }, 20_000);
 
   it('continues beyond twelve inconclusive rounds until the time budget expires', async () => {
+    const unknown = await CpSat.solve(new CpModel(), { maxTimeInSeconds: 0, numWorkers: 1 });
     let elapsed = 0;
     const clock = vi.spyOn(performance, 'now').mockImplementation(() => elapsed);
     const solve = vi.spyOn(CpSat, 'solve').mockImplementation(async () => {
       elapsed += 50;
-      return new CpResult(new CpModel(), null, 0);
+      return unknown;
     });
     try {
       const result = await solveBobLayout(problem, { maxTimeInSeconds: 1 });

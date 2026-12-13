@@ -1,14 +1,5 @@
 import { bobSolverWorkers } from './solver-workers.ts';
-import {
-  CpModel,
-  CpSat,
-  LinearExpr,
-  sum,
-  setCloudNoticeEnabled,
-  type IntVar,
-  type CpResult,
-  type IntervalVar,
-} from 'or-tools-wasm/cp-sat';
+import type { IntVar, CpResult, IntervalVar } from 'cp-sat-wasm';
 import { bobReachPenalty } from './reach-penalty.ts';
 import { addBobPlacementSymmetry } from './placement-symmetry.ts';
 import { bobTransportData } from './problem-data.ts';
@@ -32,6 +23,8 @@ import {
   type BobPairOptions,
   type BobPlacementOptions,
 } from './paired-options.ts';
+
+const { CpModel, CpSat, LinearExpr, sum, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 const total = (values: IntVar[]) => LinearExpr.from(sum(values));
 export type BobPair = Pick<BobInserter, 'from' | 'to' | 'rates'>;
 

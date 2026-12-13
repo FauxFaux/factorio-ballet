@@ -1,12 +1,4 @@
-import {
-  CpModel,
-  LinearExpr,
-  sum,
-  type IntVar,
-  type IntervalVar,
-  type CpResult,
-  type BoolVar,
-} from 'or-tools-wasm/cp-sat';
+import type { IntVar, IntervalVar, CpResult, BoolVar } from 'cp-sat-wasm';
 import { bobCapacity, bobSwings } from './geometry.ts';
 import { MAX_BOB_CAPACITY, portKey, type BobTransportData } from './problem-data.ts';
 import {
@@ -16,6 +8,8 @@ import {
   type BobOptions,
   type BobPort,
 } from './types.ts';
+
+const { CpModel, LinearExpr, sum } = await import('cp-sat-wasm');
 
 const total = (values: Iterable<IntVar>) => LinearExpr.from(sum(values));
 const endpointOffsets = [

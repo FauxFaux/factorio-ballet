@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CpSat, setCloudNoticeEnabled } from 'or-tools-wasm/cp-sat';
 import {
   buildBobPairings,
   buildBobPairedPlacement,
@@ -11,6 +10,8 @@ import { defaultBobPairOptions } from '../../src/compute/bobs/paired-options.ts'
 import { defaultBobOptions, type BobProblem } from '../../src/compute/bobs/types.ts';
 import { bobTransportData } from '../../src/compute/bobs/problem-data.ts';
 import { validateBobLayout } from '../../src/compute/bobs/validate.ts';
+
+const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 
 const simple: BobProblem = {
   machines: [

@@ -1,10 +1,6 @@
-import {
-  LinearExpr,
-  type BoolVar,
-  type CpModel,
-  type IntVar,
-  type LinearExprLike,
-} from 'or-tools-wasm/cp-sat';
+import type { BoolVar, CpModel, IntVar, LinearExprLike } from 'cp-sat-wasm';
+
+const { LinearExpr } = await import('cp-sat-wasm');
 
 interface Rectangle {
   x: IntVar;

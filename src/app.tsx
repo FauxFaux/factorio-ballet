@@ -10,7 +10,7 @@ import { CellList } from './components/cell-list.tsx';
 import { DebugButton } from './components/debug-button.tsx';
 import { FromAir } from './components/from-air.tsx';
 import { FromAirButton } from './components/from-air-button.tsx';
-import { ImportButton } from './components/import-button.tsx';
+const { ImportButton } = await import('./components/import-button.tsx');
 import { ModuleBar } from './components/module.tsx';
 import { ProgressSlider } from './components/progress-slider.tsx';
 import { RecipeList } from './components/recipe-list.tsx';

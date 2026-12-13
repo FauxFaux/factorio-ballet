@@ -1,10 +1,11 @@
-import { CpSat, setCloudNoticeEnabled } from 'or-tools-wasm/cp-sat';
 import { bobTransportData } from '../src/compute/bobs/problem-data.ts';
 import { buildBobTransport } from '../src/compute/bobs/transport.ts';
 import { buildBobPlacement } from '../src/compute/bobs/placement.ts';
 import { solveBobLayout } from '../src/compute/bobs/staged-solver.ts';
 import { validateBobLayout } from '../src/compute/bobs/validate.ts';
 import { defaultBobOptions, type BobProblem, type Point } from '../src/compute/bobs/types.ts';
+
+const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
 
 const problem: BobProblem = {
   machines: [
