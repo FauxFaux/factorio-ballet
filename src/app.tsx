@@ -57,9 +57,16 @@ export function App({ uss }: { uss: State<UrlState> }) {
   /* The cell being worked on, if any: what a recipe added from the search joins, and what the
    * search's `@in`/`@out` queries mean. Nothing else in the app needs to know which cell that is. */
   const cell = us.cl[us.ci];
+  // Canvas edits replace the cell while preserving the inputs to recipe search.
+  const { entries, imports, exports } = cell ?? {};
+  const recipeCell = useMemo(
+    () => (entries === undefined ? undefined : { entries, imports, exports }),
+    [entries, imports, exports],
+  );
   const scope = useMemo(
-    () => (cell ? scopeOf(cellInterface(data, cell, { ds, progress, chosen })) : undefined),
-    [ds, data, cell, progress, chosen],
+    () =>
+      recipeCell ? scopeOf(cellInterface(data, recipeCell, { ds, progress, chosen })) : undefined,
+    [ds, data, recipeCell, progress, chosen],
   );
 
   /* Both branches write `cl` and `ci` together, which is why this is not two `field` setters: the
@@ -142,7 +149,7 @@ export function App({ uss }: { uss: State<UrlState> }) {
               chosen={chosen}
               resource={selectedResource}
               search={recipeSearch[0]}
-              cell={cell}
+              cell={recipeCell}
               progress={progress}
               onAdd={(recipe) => addRecipe(recipe, undefined)}
               inCell={(recipe) => !!cell && hasRecipe(cell, recipe)}
