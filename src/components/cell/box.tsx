@@ -29,7 +29,7 @@ import { CellRadar } from '../radar/radar.tsx';
 import { stackedRailStations } from './rail-mode.ts';
 import { CellRow } from './row.tsx';
 import { CellSide } from './side.tsx';
-import { CellDesign } from '../design/columns.tsx';
+import { CellDesign } from '../design/cell-design.tsx';
 import { CellLayoutSurface } from '../layout/layout.tsx';
 import { BobsLayoutSurface } from '../layout/bobs-layout.tsx';
 import { CellAsJson } from './as-json.tsx';
@@ -394,12 +394,10 @@ export function CellBox({
           entries={cell.entries}
           counts={solution.counts}
           progress={progress}
-          setDesign={(update) =>
-            setCell((previous) => ({
-              ...previous,
-              design:
-                typeof update === 'function' ? update(previous.design ?? cell.design!) : update,
-            }))
+          onChange={(update) =>
+            setCell((previous) =>
+              previous.design ? { ...previous, design: update(previous.design) } : previous,
+            )
           }
         />
       ) : null}

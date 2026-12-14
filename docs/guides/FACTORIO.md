@@ -98,7 +98,7 @@ integer machine counts, laid out on a 2d grid, within the bounds of the 192x128 
    input/output rates; constraining our grid from the edges.
 2. produce a kernel design; an insertion plan for an assembler, or a set of assemblers; we can have
    [stock plans for many common cases](../../src/compute/assembler-design.ts), but will allow the
-   user to [provide complex alternatives](../../src/components/design/design-column.tsx); such as a
+   user to [provide complex alternatives](../../src/components/design/cell-design.tsx); such as a
    kernel containing multiple assemblers and handling intermediates themselves. This is sometimes
    called "direct insertion". e.g. if you have two assemblers that are matched 1:1, it makes sense
    to take the inputs from the left belt, feed the left assembler, then immediately insert directly

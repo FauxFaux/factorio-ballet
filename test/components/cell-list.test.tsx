@@ -72,14 +72,15 @@ describe('CellList', () => {
     expect(screen.getByRole('button', { name: '+ bob layout' })).toBeTruthy();
   });
 
-  it('adds a blank design with numbered placeholder columns', async () => {
+  it('adds and removes a single design canvas', async () => {
     const user = userEvent.setup();
     render(<CellListExample />);
 
     await user.click(screen.getByRole('button', { name: '+ design' }));
 
     expect(screen.getByRole('region', { name: 'Design' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Column 1' })).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Design canvas' })).toHaveLength(1);
+    expect(screen.getByRole('complementary', { name: 'Design controls' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'remove design' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'remove design' }));
@@ -266,7 +267,7 @@ describe('CellList', () => {
     ).toBe('4');
   });
 
-  it('fills a design column with the solved number of a recipe’s assemblers', async () => {
+  it('fills the design canvas with the solved number of a recipe’s assemblers', async () => {
     const user = userEvent.setup();
     render(<CellListExample cell={newCell('copper-cable')} />);
 
@@ -288,9 +289,7 @@ describe('CellList', () => {
         cell={{
           ...newCell('copper-cable'),
           design: {
-            columns: [
-              { entities: [{ kind: 'belt', position: { x: 0, y: 0 }, direction: 'east' }] },
-            ],
+            entities: [{ kind: 'belt', position: { x: 0, y: 0 }, direction: 'east' }],
           },
         }}
       />,

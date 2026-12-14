@@ -1,4 +1,4 @@
-import './design-column.css';
+import './cell-design.css';
 import './design-preview.css';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { DesignColumn, DesignEntity } from '../../compute/design.ts';

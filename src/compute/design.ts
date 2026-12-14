@@ -68,7 +68,7 @@ export interface DesignInserter extends DesignEntityBase {
   filter?: string;
 }
 
-/** An entity the simplified factory blueprint can place on a {@link DesignColumn}. */
+/** An entity the simplified factory blueprint can place on a {@link DesignBlueprint}. */
 export type DesignEntity =
   | DesignAssembler
   | DesignBelt
@@ -78,12 +78,15 @@ export type DesignEntity =
   | DesignUndergroundPipe
   | DesignInserter;
 
-/** One independently arranged vertical slice of a cell's factory design. */
-export interface DesignColumn {
+/** Entities that share a design grid. */
+export interface DesignBlueprint {
   entities: DesignEntity[];
 }
 
-/** The editable factory blueprint attached to a cell. */
+/** One independently arranged vertical slice of a generated factory design. */
+export type DesignColumn = DesignBlueprint;
+
+/** A generated factory blueprint. */
 export interface FactoryDesign {
   columns: DesignColumn[];
 }

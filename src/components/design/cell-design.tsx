@@ -1,29 +1,26 @@
-import './design-column.css';
+import './cell-design.css';
 import { ArrowRightIcon, ChevronRightIcon, TrashIcon } from '@primer/octicons-react';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { entryMachine, entryRecipe, type CellEntry } from '../../cell.ts';
-import type { DesignColumn as DesignColumnData } from '../../compute/design.ts';
+import type { DesignBlueprint } from '../../compute/design.ts';
 import { useDataset } from '../../dataset/context.tsx';
 import { TILE_SIZE, type ViewportPoint } from './design-entities.tsx';
 import { type CursorMode, useDesignInteractions } from './design-interactions.ts';
 import { DesignScene } from './design-scene.tsx';
 import { RecipeButton } from './recipe-button.tsx';
 
-/** The controls which bring this blueprint column in line with the cell's solved recipe rows. */
-export function DesignColumn({
-  index,
-  column,
+export function CellDesign({
+  design,
   entries,
   counts,
   progress,
   onChange,
 }: {
-  index: number;
-  column: DesignColumnData;
+  design: DesignBlueprint;
   entries: CellEntry[];
   counts: (number | undefined)[];
   progress: number;
-  onChange: (update: (column: DesignColumnData) => DesignColumnData) => void;
+  onChange: (update: (design: DesignBlueprint) => DesignBlueprint) => void;
 }) {
   const ds = useDataset();
   const { data } = ds;
@@ -55,7 +52,7 @@ export function DesignColumn({
     y: Math.round(viewportSize.height / 2 + pan.y),
   };
   const interactions = useDesignInteractions({
-    entities: column.entities,
+    entities: design.entities,
     cursorMode,
     worldOrigin,
     setPan,
@@ -69,7 +66,7 @@ export function DesignColumn({
     }),
   );
   const recipes = Object.fromEntries(
-    column.entities.flatMap((entity) => {
+    design.entities.flatMap((entity) => {
       if (entity.kind !== 'assembler') return [];
       const recipe = data.recipes[entity.recipe];
       return recipe ? ([[entity.recipe, recipe]] as const) : [];
@@ -78,60 +75,16 @@ export function DesignColumn({
 
   return (
     <section
-      class="cell-design-column"
-      data-entity-count={column.entities.length}
+      class="cell-design"
+      aria-label="Design"
+      data-entity-count={design.entities.length}
       style={{ '--cell-design-tile-size': `${TILE_SIZE}px` }}
     >
-      <div class="cell-design-toolbar">
-        <h3>Column {index + 1}</h3>
-        <button
-          type="button"
-          class="cell-design-belt-mode"
-          aria-label="Draw belts"
-          aria-pressed={cursorMode === 'belt'}
-          title="Draw transport belts"
-          onClick={() => setCursorMode((mode) => (mode === 'belt' ? 'pan' : 'belt'))}
-        >
-          <ChevronRightIcon aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="cell-design-inserter-mode"
-          aria-label="Place inserters"
-          aria-pressed={cursorMode === 'inserter'}
-          title="Place inserters"
-          onClick={() => setCursorMode((mode) => (mode === 'inserter' ? 'pan' : 'inserter'))}
-        >
-          <ArrowRightIcon aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="cell-design-erase"
-          aria-label="Erase"
-          aria-pressed={cursorMode === 'erase'}
-          title="Erase entities"
-          onClick={() => setCursorMode((mode) => (mode === 'erase' ? 'pan' : 'erase'))}
-        >
-          <TrashIcon aria-hidden="true" />
-        </button>
-        <div class="cell-design-recipes" aria-label={`Recipes for column ${index + 1}`}>
-          {entries.map((entry, entryIndex) => (
-            <RecipeButton
-              key={entry.recipe}
-              entry={entry}
-              count={counts[entryIndex]}
-              column={column}
-              progress={progress}
-              onChange={onChange}
-            />
-          ))}
-        </div>
-      </div>
       <div
         ref={viewport}
         class={`cell-design-viewport${cursorMode === 'erase' ? ' cell-design-viewport-erase' : ''}${cursorMode === 'belt' ? ' cell-design-viewport-belt' : ''}${cursorMode === 'inserter' ? ' cell-design-viewport-inserter' : ''}`}
         role="region"
-        aria-label={`Design viewport for column ${index + 1}`}
+        aria-label="Design canvas"
         style={{ backgroundPosition: `${worldOrigin.x}px ${worldOrigin.y}px` }}
         {...interactions}
         onWheel={(event) => {
@@ -140,7 +93,7 @@ export function DesignColumn({
         }}
       >
         <DesignScene
-          column={column}
+          column={design}
           worldOrigin={worldOrigin}
           recipes={recipes}
           machinesByRecipe={machinesByRecipe}
@@ -148,6 +101,54 @@ export function DesignColumn({
           onEntityLeave={interactions.onEntityLeave}
         />
       </div>
+      <aside class="cell-design-sidebar" aria-label="Design controls">
+        <div class="cell-design-toolbar" role="group" aria-label="Tools">
+          <button
+            type="button"
+            class="cell-design-belt-mode"
+            aria-label="Draw belts"
+            aria-pressed={cursorMode === 'belt'}
+            title="Draw transport belts"
+            onClick={() => setCursorMode((mode) => (mode === 'belt' ? 'pan' : 'belt'))}
+          >
+            <ChevronRightIcon aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="cell-design-inserter-mode"
+            aria-label="Place inserters"
+            aria-pressed={cursorMode === 'inserter'}
+            title="Place inserters"
+            onClick={() => setCursorMode((mode) => (mode === 'inserter' ? 'pan' : 'inserter'))}
+          >
+            <ArrowRightIcon aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="cell-design-erase"
+            aria-label="Erase"
+            aria-pressed={cursorMode === 'erase'}
+            title="Erase entities"
+            onClick={() => setCursorMode((mode) => (mode === 'erase' ? 'pan' : 'erase'))}
+          >
+            <TrashIcon aria-hidden="true" />
+          </button>
+        </div>
+        {entries.length > 0 && (
+          <div class="cell-design-recipes" role="group" aria-label="Recipes">
+            {entries.map((entry, entryIndex) => (
+              <RecipeButton
+                key={entry.recipe}
+                entry={entry}
+                count={counts[entryIndex]}
+                column={design}
+                progress={progress}
+                onChange={onChange}
+              />
+            ))}
+          </div>
+        )}
+      </aside>
     </section>
   );
 }

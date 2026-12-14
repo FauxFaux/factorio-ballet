@@ -1,11 +1,6 @@
 import type { Cell, CellEntry } from '../cell.ts';
 import type { ModuleFill } from '../data/module-effects.ts';
-import type {
-  DesignColumn,
-  DesignDirection,
-  DesignEntity,
-  FactoryDesign,
-} from '../compute/design.ts';
+import type { DesignBlueprint, DesignDirection, DesignEntity } from '../compute/design.ts';
 import type { CellLayout } from '../compute/layout.ts';
 import type { ResourceId, StaticData } from '../types.ts';
 
@@ -29,15 +24,11 @@ export interface PackedCell {
   exports?: ResourceId[];
   imports?: ResourceId[];
   name?: string;
-  design?: PackedFactoryDesign;
+  design?: PackedDesign;
   layout?: CellLayout;
 }
 
-interface PackedFactoryDesign {
-  columns: PackedDesignColumn[];
-}
-
-interface PackedDesignColumn {
+interface PackedDesign {
   entities: PackedDesignEntity[];
 }
 
@@ -137,14 +128,10 @@ export function unpackCells(cells: PackedCell[], ids: IdTables): Cell[] {
 const directions: DesignDirection[] = ['north', 'east', 'south', 'west'];
 const directionChars = ['n', 'e', 's', 'w'] as const;
 
-function packDesign(design: FactoryDesign, ids: IdTables): PackedFactoryDesign {
-  return { columns: design.columns.map((column) => packColumn(column, ids)) };
-}
-
-function packColumn(column: DesignColumn, ids: IdTables): PackedDesignColumn {
+function packDesign(design: DesignBlueprint, ids: IdTables): PackedDesign {
   const entities: PackedDesignEntity[] = [];
-  for (let i = 0; i < column.entities.length; i++) {
-    const entity = column.entities[i];
+  for (let i = 0; i < design.entities.length; i++) {
+    const entity = design.entities[i];
     if (entity.kind !== 'belt') {
       entities.push(packDesignEntity(entity, ids));
       continue;
@@ -153,8 +140,8 @@ function packColumn(column: DesignColumn, ids: IdTables): PackedDesignColumn {
     const { x, y } = entity.position;
     let path = directionChars[directions.indexOf(entity.direction)];
     let previous = entity;
-    while (i + 1 < column.entities.length) {
-      const next = column.entities[i + 1];
+    while (i + 1 < design.entities.length) {
+      const next = design.entities[i + 1];
       if (next.kind !== 'belt' || !beltContinues(previous, next)) break;
       path += directionChars[directions.indexOf(next.direction)];
       previous = next;
@@ -208,16 +195,12 @@ function packDesignEntity(
   }
 }
 
-function unpackDesign(design: PackedFactoryDesign, ids: IdTables): FactoryDesign {
-  return { columns: (design.columns ?? []).map((column) => unpackColumn(column, ids)) };
-}
-
-function unpackColumn(column: PackedDesignColumn, ids: IdTables): DesignColumn {
-  // Object entities are the packed representation used before design packing was introduced.
-  const entities = (column.entities ?? []).flatMap((entity) =>
-    Array.isArray(entity) ? unpackDesignEntity(entity, ids) : [entity as DesignEntity],
-  );
-  return { entities };
+function unpackDesign(design: PackedDesign, ids: IdTables): DesignBlueprint {
+  return {
+    entities: (design.entities ?? []).flatMap((entity) =>
+      Array.isArray(entity) ? unpackDesignEntity(entity, ids) : [entity],
+    ),
+  };
 }
 
 function unpackDesignEntity(

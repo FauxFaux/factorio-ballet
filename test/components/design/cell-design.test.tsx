@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/preact';
 import { render } from '../../render-with-dataset.tsx';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DesignColumn } from '../../../src/components/design/design-column.tsx';
+import { CellDesign } from '../../../src/components/design/cell-design.tsx';
 import { beltLoopEntityIndexes } from '../../../src/components/design/design-belts.ts';
 import { DesignScene } from '../../../src/components/design/design-scene.tsx';
 import {
@@ -14,12 +14,11 @@ import type { DesignColumn as DesignColumnData } from '../../../src/compute/desi
 
 afterEach(cleanup);
 
-describe('DesignColumn', () => {
+describe('CellDesign', () => {
   it('draws assemblers at their tile position and size', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -46,9 +45,8 @@ describe('DesignColumn', () => {
 
   it('draws machine fluidbox connections with their physical flow modes', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -89,9 +87,8 @@ describe('DesignColumn', () => {
 
   it('draws bidirectional fluidbox connections with opposing triangles', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -122,9 +119,8 @@ describe('DesignColumn', () => {
 
   it('draws pipe-to-ground endpoints as capital Ds with their round sides facing', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             { kind: 'underground-pipe', position: { x: 6, y: 1 }, direction: 'west' },
             { kind: 'underground-pipe', position: { x: 8, y: 1 }, direction: 'east' },
@@ -225,9 +221,8 @@ describe('DesignColumn', () => {
 
   it('colours overlapping assemblers as errors', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -256,9 +251,8 @@ describe('DesignColumn', () => {
 
   it('uses dark orange for an assembler with every item input missing', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -286,9 +280,8 @@ describe('DesignColumn', () => {
 
   it('uses lighter orange for an assembler with some item inputs missing', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             { kind: 'belt', position: { x: 0, y: 0 }, direction: 'east' },
             {
@@ -325,9 +318,8 @@ describe('DesignColumn', () => {
 
   it('scrolls the grid and entities through the same viewport transform', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -344,7 +336,7 @@ describe('DesignColumn', () => {
       />,
     );
 
-    const viewport = screen.getByRole('region', { name: 'Design viewport for column 1' });
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
     const assembler = screen.getByRole('img', { name: 'Copper wire assembler at 8, 4' });
 
     fireEvent.wheel(viewport, { deltaX: 12, deltaY: -24 });
@@ -356,9 +348,8 @@ describe('DesignColumn', () => {
 
   it('pans the grid and entities together by dragging', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -375,7 +366,7 @@ describe('DesignColumn', () => {
       />,
     );
 
-    const viewport = screen.getByRole('region', { name: 'Design viewport for column 1' });
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
     const assembler = screen.getByRole('img', { name: 'Copper wire assembler at 0, 0' });
     viewport.setPointerCapture = () => undefined;
     viewport.releasePointerCapture = () => undefined;
@@ -400,9 +391,8 @@ describe('DesignColumn', () => {
       ],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -412,7 +402,7 @@ describe('DesignColumn', () => {
       />,
     );
 
-    const viewport = screen.getByRole('region', { name: 'Design viewport for column 1' });
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
     const assembler = screen.getByRole('img', { name: 'Copper wire assembler at 8, 4' });
     viewport.setPointerCapture = () => undefined;
     viewport.releasePointerCapture = () => undefined;
@@ -438,9 +428,8 @@ describe('DesignColumn', () => {
       ],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -474,9 +463,8 @@ describe('DesignColumn', () => {
       ],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -503,9 +491,8 @@ describe('DesignColumn', () => {
       ],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -526,9 +513,8 @@ describe('DesignColumn', () => {
 
   it('draws belts as directional one-tile entities', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{ entities: [{ kind: 'belt', position: { x: 1, y: 2 }, direction: 'east' }] }}
+      <CellDesign
+        design={{ entities: [{ kind: 'belt', position: { x: 1, y: 2 }, direction: 'east' }] }}
         entries={[]}
         counts={[]}
         progress={0}
@@ -547,9 +533,8 @@ describe('DesignColumn', () => {
 
   it('identifies a traced item and its side without success-highlighting the belt', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             {
               kind: 'assembler',
@@ -580,9 +565,8 @@ describe('DesignColumn', () => {
 
   it('draws inserters as directional one-tile entities', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{ entities: [{ kind: 'inserter', position: { x: 1, y: 2 }, direction: 'north' }] }}
+      <CellDesign
+        design={{ entities: [{ kind: 'inserter', position: { x: 1, y: 2 }, direction: 'north' }] }}
         entries={[]}
         counts={[]}
         progress={0}
@@ -599,9 +583,8 @@ describe('DesignColumn', () => {
 
   it('identifies an inserter with two-tile pickup and drop reach', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [{ kind: 'inserter', position: { x: 1, y: 2 }, direction: 'north', reach: 2 }],
         }}
         entries={[]}
@@ -620,9 +603,8 @@ describe('DesignColumn', () => {
   it('places one east-facing inserter for each grid click without dragging', () => {
     let column: DesignColumnData = { entities: [] };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -633,7 +615,7 @@ describe('DesignColumn', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Place inserters' }));
-    const viewport = screen.getByRole('region', { name: 'Design viewport for column 1' });
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
 
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, clientX: 13, clientY: 25 });
     fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 49, clientY: 25 });
@@ -648,9 +630,8 @@ describe('DesignColumn', () => {
       entities: [{ kind: 'inserter', position: { x: 1, y: 2 }, direction: 'north' }],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -676,9 +657,8 @@ describe('DesignColumn', () => {
       entities: [{ kind: 'inserter', position: { x: 1, y: 2 }, direction: 'east' }],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -694,7 +674,7 @@ describe('DesignColumn', () => {
       pointerId: 1,
     });
 
-    const viewport = screen.getByRole('region', { name: 'Design viewport for column 1' });
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 2, clientX: 25, clientY: 25 });
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 3, clientX: 37, clientY: 25 });
 
@@ -712,9 +692,8 @@ describe('DesignColumn', () => {
         entities: [{ kind: 'belt', position: { x: 1, y: 2 }, direction: 'north' }],
       };
       render(
-        <DesignColumn
-          index={0}
-          column={column}
+        <CellDesign
+          design={column}
           entries={[]}
           counts={[]}
           progress={0}
@@ -748,9 +727,8 @@ describe('DesignColumn', () => {
       ],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -788,9 +766,8 @@ describe('DesignColumn', () => {
 
   it('marks a loop formed through a sideload and its whole logical belt as errors', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{
+      <CellDesign
+        design={{
           entities: [
             { kind: 'belt', position: { x: 1, y: -1 }, direction: 'south' },
             { kind: 'belt', position: { x: 1, y: 0 }, direction: 'east' },
@@ -813,9 +790,8 @@ describe('DesignColumn', () => {
   it('keeps a belt drag straight until the cursor is three tiles off track', () => {
     let column: DesignColumnData = { entities: [] };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -826,7 +802,7 @@ describe('DesignColumn', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Draw belts' }));
-    const viewport = screen.getByRole('region', { name: 'Design viewport for column 1' });
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
     viewport.setPointerCapture = () => undefined;
     viewport.releasePointerCapture = () => undefined;
 
@@ -864,9 +840,8 @@ describe('DesignColumn', () => {
       ],
     };
     render(
-      <DesignColumn
-        index={0}
-        column={column}
+      <CellDesign
+        design={column}
         entries={[]}
         counts={[]}
         progress={0}
@@ -877,7 +852,7 @@ describe('DesignColumn', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Draw belts' }));
-    const viewport = screen.getByRole('region', { name: 'Design viewport for column 1' });
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
     const assembler = screen.getByRole('img', { name: 'Copper wire assembler at 3, 2' });
     viewport.setPointerCapture = () => undefined;
 
@@ -893,9 +868,8 @@ describe('DesignColumn', () => {
 
   it('makes belt and erase modes mutually exclusive', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{ entities: [] }}
+      <CellDesign
+        design={{ entities: [] }}
         entries={[]}
         counts={[]}
         progress={0}
@@ -914,9 +888,8 @@ describe('DesignColumn', () => {
 
   it('makes inserter and belt modes mutually exclusive', () => {
     render(
-      <DesignColumn
-        index={0}
-        column={{ entities: [] }}
+      <CellDesign
+        design={{ entities: [] }}
         entries={[]}
         counts={[]}
         progress={0}

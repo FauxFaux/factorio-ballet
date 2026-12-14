@@ -26,17 +26,13 @@ describe('packCells', () => {
       {
         entries: [{ recipe: recipeId, machine: machineId, modules: { [moduleId]: 1 } }],
         design: {
-          columns: [
+          entities: [
             {
-              entities: [
-                {
-                  kind: 'assembler',
-                  position: { x: 0, y: 0 },
-                  size: { width: 3, height: 3 },
-                  recipe: recipeId,
-                  machine: machineId,
-                },
-              ],
+              kind: 'assembler',
+              position: { x: 0, y: 0 },
+              size: { width: 3, height: 3 },
+              recipe: recipeId,
+              machine: machineId,
             },
           ],
         },
@@ -48,7 +44,7 @@ describe('packCells', () => {
       machine: 0,
       modules: [[0, 1]],
     });
-    expect(packCells(cells, reversedIds)[0].design?.columns[0].entities[0]).toEqual([
+    expect(packCells(cells, reversedIds)[0].design?.entities[0]).toEqual([
       0,
       0,
       0,
@@ -81,41 +77,37 @@ describe('packCells', () => {
         entries: [],
         layout: {},
         design: {
-          columns: [
+          entities: [
             {
-              entities: [
-                {
-                  kind: 'assembler',
-                  position: { x: 2, y: 3 },
-                  size: { width: 3, height: 3 },
-                  recipe: 'copper-cable',
-                  machine,
-                  direction: 'east',
-                },
-                { kind: 'belt', position: { x: 1, y: 3 }, direction: 'east' },
-                {
-                  kind: 'underground-belt',
-                  position: { x: 4, y: 3 },
-                  direction: 'east',
-                  end: 'output',
-                },
-                { kind: 'splitter', position: { x: 5, y: 3 }, direction: 'south' },
-                { kind: 'pipe', position: { x: 2, y: 2 } },
-                { kind: 'underground-pipe', position: { x: 2, y: 1 }, direction: 'south' },
-                {
-                  kind: 'inserter',
-                  position: { x: 1, y: 2 },
-                  direction: 'east',
-                  reach: 2,
-                  filter: 'item:copper-cable',
-                },
-                {
-                  kind: 'inserter',
-                  position: { x: 2, y: 2 },
-                  direction: 'west',
-                  filter: 'item:iron-gear-wheel',
-                },
-              ],
+              kind: 'assembler',
+              position: { x: 2, y: 3 },
+              size: { width: 3, height: 3 },
+              recipe: 'copper-cable',
+              machine,
+              direction: 'east',
+            },
+            { kind: 'belt', position: { x: 1, y: 3 }, direction: 'east' },
+            {
+              kind: 'underground-belt',
+              position: { x: 4, y: 3 },
+              direction: 'east',
+              end: 'output',
+            },
+            { kind: 'splitter', position: { x: 5, y: 3 }, direction: 'south' },
+            { kind: 'pipe', position: { x: 2, y: 2 } },
+            { kind: 'underground-pipe', position: { x: 2, y: 1 }, direction: 'south' },
+            {
+              kind: 'inserter',
+              position: { x: 1, y: 2 },
+              direction: 'east',
+              reach: 2,
+              filter: 'item:copper-cable',
+            },
+            {
+              kind: 'inserter',
+              position: { x: 2, y: 2 },
+              direction: 'west',
+              filter: 'item:iron-gear-wheel',
             },
           ],
         },
@@ -204,21 +196,17 @@ describe('packCells', () => {
       {
         entries: [],
         design: {
-          columns: [
-            {
-              entities: [
-                { kind: 'belt', position: { x: 2, y: 3 }, direction: 'east' },
-                { kind: 'belt', position: { x: 3, y: 3 }, direction: 'north' },
-                { kind: 'belt', position: { x: 3, y: 2 }, direction: 'west' },
-                { kind: 'belt', position: { x: 9, y: 9 }, direction: 'south' },
-              ],
-            },
+          entities: [
+            { kind: 'belt', position: { x: 2, y: 3 }, direction: 'east' },
+            { kind: 'belt', position: { x: 3, y: 3 }, direction: 'north' },
+            { kind: 'belt', position: { x: 3, y: 2 }, direction: 'west' },
+            { kind: 'belt', position: { x: 9, y: 9 }, direction: 'south' },
           ],
         },
       },
     ];
 
-    expect(packCells(cells, ids)[0].design?.columns[0].entities).toEqual([
+    expect(packCells(cells, ids)[0].design?.entities).toEqual([
       [1, 2, 3, 'enw'],
       [1, 9, 9, 's'],
     ]);

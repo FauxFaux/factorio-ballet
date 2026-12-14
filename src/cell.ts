@@ -12,7 +12,7 @@ import {
   type ModuleWants,
 } from './data/module-effects.ts';
 import type { SearchScope } from './data/search.ts';
-import { newFactoryDesign, type FactoryDesign } from './compute/design.ts';
+import type { DesignBlueprint } from './compute/design.ts';
 import { newCellLayout, type CellLayout } from './compute/layout.ts';
 import type { MachineId, ModuleId, Recipe, ResourceId, StaticData } from './types.ts';
 import type { Dataset } from './dataset/index.ts';
@@ -34,8 +34,8 @@ export interface Cell {
   imports?: ResourceId[];
   /** What the user called it, if they bothered; otherwise {@link cellTitle} names it after a recipe. */
   name?: string;
-  /** The cell's optional factory-design surface and its persisted blueprint columns. */
-  design?: FactoryDesign;
+  /** The cell's optional editable factory blueprint. */
+  design?: DesignBlueprint;
   /** The cell's optional high-level factory-layout surface. */
   layout?: CellLayout;
 }
@@ -230,9 +230,9 @@ export function withRecipe(cell: Cell, recipe: string, machine?: MachineId): Cel
   return { ...cell, entries: [...cell.entries, machine ? { recipe, machine } : { recipe }] };
 }
 
-/** Adds this cell's factory-design surface with its first blank blueprint column. */
+/** Adds this cell's factory-design surface with a blank blueprint. */
 export function withDesign(cell: Cell): Cell {
-  return cell.design ? cell : { ...cell, design: newFactoryDesign() };
+  return cell.design ? cell : { ...cell, design: { entities: [] } };
 }
 
 /** Adds this cell's empty factory-layout surface. */
