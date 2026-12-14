@@ -1,4 +1,5 @@
 import './cell-design.css';
+import type { JSX } from 'preact';
 import { ArrowRightIcon, ChevronRightIcon, HomeIcon, TrashIcon } from '@primer/octicons-react';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { entryMachine, entryRecipe, type CellEntry } from '../../cell.ts';
@@ -27,6 +28,7 @@ export function CellDesign({
   const ds = useDataset();
   const { data } = ds;
   const viewport = useRef<HTMLDivElement>(null);
+  const eraseCursor = useRef<HTMLSpanElement>(null);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [{ pan, zoom }, setCamera] = useState(homeCamera);
   const [cursorMode, setCursorMode] = useState<CursorMode>('pan');
@@ -43,21 +45,27 @@ export function CellDesign({
     };
 
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
+    const preventNativeDrag = (event: DragEvent) => event.preventDefault();
+    element.addEventListener('dragstart', preventNativeDrag);
+    const observer =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => {
+      element.removeEventListener('dragstart', preventNativeDrag);
+      observer?.disconnect();
+    };
   }, []);
 
   const worldOrigin = {
     x: Math.round(viewportSize.width / 2) + pan.x,
     y: Math.round(viewportSize.height / 2) + pan.y,
   };
-  const interactions = useDesignInteractions({
+  const tileSize = TILE_SIZE * zoom;
+  const { selectionBox, ...interactions } = useDesignInteractions({
     entities: design.entities,
     cursorMode,
     worldOrigin,
-    tileSize: TILE_SIZE * zoom,
+    tileSize,
     setPan: (update) => setCamera((camera) => ({ ...camera, pan: update(camera.pan) })),
     onChange,
   });
@@ -76,6 +84,24 @@ export function CellDesign({
     }),
   );
 
+  const hideEraseCursor = () => {
+    if (eraseCursor.current) eraseCursor.current.hidden = true;
+  };
+
+  const moveEraseCursor = (event: JSX.TargetedPointerEvent<HTMLDivElement>) => {
+    const icon = eraseCursor.current;
+    if (!icon || event.pointerType === 'touch') return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    icon.hidden = x < 0 || y < 0 || x >= bounds.width || y >= bounds.height;
+    if (icon.hidden) return;
+    icon.style.left = `${x}px`;
+    icon.style.top = `${y}px`;
+    icon.classList.toggle('cell-design-erase-cursor-left', bounds.width - x < 30);
+    icon.classList.toggle('cell-design-erase-cursor-above', bounds.height - y < 30);
+  };
+
   return (
     <section
       class="cell-design"
@@ -91,9 +117,19 @@ export function CellDesign({
         style={{
           '--cell-design-grid-x': `${worldOrigin.x}px`,
           '--cell-design-grid-y': `${worldOrigin.y}px`,
-          '--cell-design-grid-tile-size': `${TILE_SIZE * zoom}px`,
+          '--cell-design-grid-tile-size': `${tileSize}px`,
         }}
         {...interactions}
+        onPointerEnter={moveEraseCursor}
+        onPointerMove={(event) => {
+          moveEraseCursor(event);
+          interactions.onPointerMove(event);
+        }}
+        onPointerLeave={hideEraseCursor}
+        onPointerCancel={(event) => {
+          hideEraseCursor();
+          interactions.onPointerCancel(event);
+        }}
         onWheel={(event) => {
           event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
@@ -129,6 +165,23 @@ export function CellDesign({
           />
         </div>
         <span class="cell-design-origin" aria-hidden="true" />
+        {cursorMode === 'erase' && (
+          <span ref={eraseCursor} class="cell-design-erase-cursor" aria-hidden="true" hidden>
+            <TrashIcon size={14} />
+          </span>
+        )}
+        {cursorMode === 'erase' && selectionBox && (
+          <div
+            class="cell-design-erase-selection"
+            aria-hidden="true"
+            style={{
+              left: `${worldOrigin.x + selectionBox.x * tileSize}px`,
+              top: `${worldOrigin.y + selectionBox.y * tileSize}px`,
+              width: `${selectionBox.width * tileSize}px`,
+              height: `${selectionBox.height * tileSize}px`,
+            }}
+          />
+        )}
       </div>
       <aside class="cell-design-sidebar" aria-label="Design controls">
         <div class="cell-design-toolbar" role="group" aria-label="Tools">

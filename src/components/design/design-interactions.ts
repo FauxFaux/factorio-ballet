@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type {
   DesignColumn,
   DesignDirection,
@@ -12,6 +12,8 @@ import { type ViewportPoint } from './design-entities.tsx';
 export type CursorMode = 'pan' | 'belt' | 'inserter' | 'erase';
 
 type PanDrag = { pointerId: number; x: number; y: number };
+type BoxDrag = { pointerId: number; start: DesignPosition };
+type SelectionBox = DesignPosition & { width: number; height: number };
 type AssemblerDrag = PanDrag & { entityIndex: number; position: DesignPosition };
 type PointerEvent = JSX.TargetedPointerEvent<HTMLDivElement>;
 type MouseEvent = JSX.TargetedMouseEvent<HTMLDivElement>;
@@ -44,6 +46,16 @@ export function useDesignInteractions({
   const panDrag = useRef<PanDrag>();
   const beltDrag = useRef<BeltDrag>();
   const assemblerDrag = useRef<AssemblerDrag>();
+  const boxDrag = useRef<BoxDrag>();
+  const [selectionBox, setSelectionBox] = useState<SelectionBox>();
+  const clearBoxDrag = () => {
+    boxDrag.current = undefined;
+    setSelectionBox(undefined);
+  };
+  useEffect(() => {
+    if (cursorMode !== 'erase') clearBoxDrag();
+  }, [cursorMode]);
+
   const hoveredEntityIndex = useRef<number>();
   const inserterDirection = useRef<DesignDirection>('east');
 
@@ -97,17 +109,28 @@ export function useDesignInteractions({
     beltDrag.current = { pointerId: event.pointerId, position: next.position, axis: next.axis };
   };
 
+  const cancelDrag = (pointerId: number) => {
+    if (boxDrag.current?.pointerId === pointerId) clearBoxDrag();
+    if (panDrag.current?.pointerId === pointerId) panDrag.current = undefined;
+    if (beltDrag.current?.pointerId === pointerId) beltDrag.current = undefined;
+    if (assemblerDrag.current?.pointerId === pointerId) assemblerDrag.current = undefined;
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return;
+    cancelDrag(event.pointerId);
+    if (cursorMode === 'erase') {
+      if (boxDrag.current) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const start = viewportToWorld(event, worldOrigin, tileSize);
+      boxDrag.current = { pointerId: event.pointerId, start };
+      setSelectionBox(boxBetween(start, start));
+      return;
+    }
     const entityIndex = entityIndexFromEvent(event);
     const entity = entityIndex === undefined ? undefined : entities[entityIndex];
 
     if (entity && entityIndex !== undefined) {
-      if (cursorMode === 'erase') {
-        event.stopPropagation();
-        eraseEntity(entityIndex);
-        return;
-      }
       if (entity.kind === 'assembler') {
         event.stopPropagation();
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -127,7 +150,6 @@ export function useDesignInteractions({
       }
     }
 
-    if (cursorMode === 'erase') return;
     event.currentTarget.setPointerCapture(event.pointerId);
     if (cursorMode === 'belt') {
       beltDrag.current = {
@@ -149,6 +171,12 @@ export function useDesignInteractions({
   };
 
   const onPointerMove = (event: PointerEvent) => {
+    if (boxDrag.current?.pointerId === event.pointerId) {
+      setSelectionBox(
+        boxBetween(boxDrag.current.start, viewportToWorld(event, worldOrigin, tileSize)),
+      );
+      return;
+    }
     if (assemblerDrag.current?.pointerId === event.pointerId) {
       event.stopPropagation();
       moveAssembler(event, assemblerDrag.current, tileSize, onChange);
@@ -159,14 +187,6 @@ export function useDesignInteractions({
       return;
     }
 
-    const entityIndex = entityIndexFromEvent(event);
-    if (entityIndex !== undefined) {
-      if (cursorMode === 'erase' && (event.buttons & 1) !== 0) {
-        event.stopPropagation();
-        eraseEntity(entityIndex);
-        return;
-      }
-    }
     const previous = panDrag.current;
     if (!previous || previous.pointerId !== event.pointerId) return;
     setPan((pan) => ({
@@ -177,20 +197,20 @@ export function useDesignInteractions({
   };
 
   const onPointerUp = (event: PointerEvent) => {
-    if (assemblerDrag.current?.pointerId === event.pointerId) {
-      assemblerDrag.current = undefined;
-      event.currentTarget.releasePointerCapture(event.pointerId);
+    if (boxDrag.current?.pointerId === event.pointerId) {
+      const box = boxBetween(boxDrag.current.start, viewportToWorld(event, worldOrigin, tileSize));
+      clearBoxDrag();
+      if (cursorMode === 'erase') {
+        hoveredEntityIndex.current = undefined;
+        onChange((column) => {
+          const entities = column.entities.filter((entity) => !boxOverlapsEntity(box, entity));
+          return entities.length === column.entities.length ? column : { ...column, entities };
+        });
+      }
       return;
     }
-    if (beltDrag.current?.pointerId === event.pointerId) {
-      extendBeltDrag(event);
-      beltDrag.current = undefined;
-    } else if (panDrag.current?.pointerId === event.pointerId) {
-      panDrag.current = undefined;
-    } else {
-      return;
-    }
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    if (beltDrag.current?.pointerId === event.pointerId) extendBeltDrag(event);
+    cancelDrag(event.pointerId);
   };
 
   const onContextMenu = (event: MouseEvent) => {
@@ -202,6 +222,7 @@ export function useDesignInteractions({
   };
 
   return {
+    selectionBox,
     onContextMenu,
     onPointerDown,
     onPointerMove,
@@ -212,12 +233,32 @@ export function useDesignInteractions({
     onEntityLeave: (entityIndex: number) => {
       if (hoveredEntityIndex.current === entityIndex) hoveredEntityIndex.current = undefined;
     },
-    onLostPointerCapture: () => {
-      panDrag.current = undefined;
-      beltDrag.current = undefined;
-      assemblerDrag.current = undefined;
+    onPointerCancel: (event: PointerEvent) => cancelDrag(event.pointerId),
+    onLostPointerCapture: (event: PointerEvent) => {
+      // Capture loss can bubble from a child or arrive after capture has been reacquired.
+      if (
+        event.target === event.currentTarget &&
+        !event.currentTarget.hasPointerCapture(event.pointerId)
+      ) {
+        cancelDrag(event.pointerId);
+      }
     },
   };
+}
+
+function boxBetween(start: DesignPosition, end: DesignPosition): SelectionBox {
+  return {
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    width: Math.abs(start.x - end.x) + 1,
+    height: Math.abs(start.y - end.y) + 1,
+  };
+}
+
+function boxOverlapsEntity(box: SelectionBox, entity: DesignEntity): boolean {
+  const { x, y } = entity.position;
+  const { width, height } = entity.kind === 'assembler' ? entity.size : { width: 1, height: 1 };
+  return x < box.x + box.width && x + width > box.x && y < box.y + box.height && y + height > box.y;
 }
 
 function viewportToWorld(

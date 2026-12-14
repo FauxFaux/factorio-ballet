@@ -339,7 +339,6 @@ describe('CellDesign', () => {
     const viewport = screen.getByRole('region', { name: 'Design canvas' });
     const assembler = screen.getByRole('img', { name: 'Copper wire assembler at 0, 0' });
     viewport.setPointerCapture = () => undefined;
-    viewport.releasePointerCapture = () => undefined;
 
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
     fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 34, clientY: 8 });
@@ -423,7 +422,6 @@ describe('CellDesign', () => {
     const viewport = screen.getByRole('region', { name: 'Design canvas' });
     const assembler = screen.getByRole('img', { name: 'Copper wire assembler at 8, 4' });
     viewport.setPointerCapture = () => undefined;
-    viewport.releasePointerCapture = () => undefined;
 
     fireEvent.pointerDown(assembler, { button: 0, pointerId: 1, clientX: 20, clientY: 20 });
     fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 32, clientY: 20 });
@@ -435,17 +433,53 @@ describe('CellDesign', () => {
     expect(viewport.style.getPropertyValue('--cell-design-grid-y')).toBe('0px');
   });
 
-  it('erases an entity when erase mode is active', () => {
-    let column: DesignColumnData = {
+  it('shows the erase cursor only while the pointer is over the canvas in erase mode', () => {
+    render(
+      <CellDesign
+        design={{ entities: [] }}
+        entries={[]}
+        counts={[]}
+        progress={0}
+        onChange={() => undefined}
+      />,
+    );
+
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
+    viewport.getBoundingClientRect = () => new DOMRect(10, 20, 200, 100);
+    const erase = screen.getByRole('button', { name: 'Erase' });
+    const cursor = () => viewport.querySelector<HTMLElement>('.cell-design-erase-cursor');
+
+    expect(cursor()).toBeNull();
+    fireEvent.click(erase);
+    expect(cursor()?.hidden).toBe(true);
+    fireEvent.pointerEnter(viewport, { clientX: 30, clientY: 50 });
+    expect(cursor()?.hidden).toBe(false);
+    expect(cursor()?.style.left).toBe('20px');
+    expect(cursor()?.style.top).toBe('30px');
+
+    fireEvent.pointerMove(viewport, { clientX: 205, clientY: 115 });
+    expect(cursor()?.classList.contains('cell-design-erase-cursor-left')).toBe(true);
+    expect(cursor()?.classList.contains('cell-design-erase-cursor-above')).toBe(true);
+    fireEvent.pointerLeave(viewport);
+    expect(cursor()?.hidden).toBe(true);
+    fireEvent.click(erase);
+    expect(cursor()).toBeNull();
+  });
+
+  it('previews a reverse drag and erases intersecting entities only on release', () => {
+    const initial: DesignColumnData = {
       entities: [
         {
           kind: 'assembler',
           recipe: 'copper-cable',
-          position: { x: 8, y: 4 },
+          position: { x: 0, y: 0 },
           size: { width: 3, height: 2 },
         },
+        { kind: 'pipe', position: { x: 4, y: 2 } },
+        { kind: 'pipe', position: { x: 5, y: 2 } },
       ],
     };
+    let column = initial;
     render(
       <CellDesign
         design={column}
@@ -458,16 +492,26 @@ describe('CellDesign', () => {
       />,
     );
 
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
+    viewport.setPointerCapture = () => undefined;
     const erase = screen.getByRole('button', { name: 'Erase' });
     fireEvent.click(erase);
     expect(erase.getAttribute('aria-pressed')).toBe('true');
 
-    fireEvent.pointerDown(screen.getByRole('img', { name: 'Copper wire assembler at 8, 4' }), {
-      button: 0,
-      pointerId: 1,
-    });
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, clientX: 59, clientY: 35 });
+    fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 37, clientY: 13 });
+    const box = viewport.querySelector<HTMLElement>('.cell-design-erase-selection');
+    expect([box?.style.left, box?.style.top, box?.style.width, box?.style.height]).toEqual([
+      '36px',
+      '12px',
+      '24px',
+      '24px',
+    ]);
+    expect(column).toBe(initial);
 
-    expect(column.entities).toEqual([]);
+    fireEvent.pointerUp(viewport, { pointerId: 1, clientX: 25, clientY: 13 });
+    expect(column.entities).toEqual([initial.entities[2]]);
+    expect(viewport.querySelector('.cell-design-erase-selection')).toBeNull();
   });
 
   it('erases the entity under the cursor on right click', () => {
@@ -498,36 +542,74 @@ describe('CellDesign', () => {
     expect(column.entities).toEqual([]);
   });
 
-  it('erases entities as the primary pointer moves over them in erase mode', () => {
-    let column: DesignColumnData = {
-      entities: [
-        {
-          kind: 'assembler',
-          recipe: 'copper-cable',
-          position: { x: 8, y: 4 },
-          size: { width: 3, height: 2 },
-        },
-      ],
-    };
+  it('keeps a new erase drag active when an old capture-loss event arrives', () => {
+    const onChange = vi.fn();
     render(
       <CellDesign
-        design={column}
+        design={{ entities: [] }}
         entries={[]}
         counts={[]}
         progress={0}
-        onChange={(update) => {
-          column = update(column);
-        }}
+        onChange={onChange}
       />,
     );
 
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
+    let captured = false;
+    viewport.setPointerCapture = () => {
+      captured = true;
+    };
+    viewport.hasPointerCapture = () => captured;
+    const loseCapture = () =>
+      fireEvent(viewport, new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 }));
+    const start = { button: 0, pointerId: 1, clientX: 1, clientY: 1 };
+    const end = { pointerId: 1, clientX: 24, clientY: 24 };
     fireEvent.click(screen.getByRole('button', { name: 'Erase' }));
-    fireEvent.pointerMove(screen.getByRole('img', { name: 'Copper wire assembler at 8, 4' }), {
-      buttons: 1,
-      pointerId: 1,
-    });
 
-    expect(column.entities).toEqual([]);
+    fireEvent.pointerDown(viewport, start);
+    fireEvent.pointerUp(viewport, end);
+    fireEvent.pointerDown(viewport, start);
+    loseCapture();
+    const nativeDrag = new Event('dragstart', { bubbles: true, cancelable: true });
+    fireEvent(viewport, nativeDrag);
+    expect(nativeDrag.defaultPrevented).toBe(true);
+    fireEvent.pointerMove(viewport, end);
+    expect(viewport.querySelector<HTMLElement>('.cell-design-erase-selection')?.style.width).toBe(
+      '36px',
+    );
+    fireEvent.pointerUp(viewport, end);
+    expect(onChange).toHaveBeenCalledTimes(2);
+
+    fireEvent.pointerDown(viewport, start);
+    captured = false;
+    loseCapture();
+    expect(viewport.querySelector('.cell-design-erase-selection')).toBeNull();
+    fireEvent.pointerUp(viewport, end);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards the erase selection when the pointer is cancelled', () => {
+    const onChange = vi.fn();
+    render(
+      <CellDesign
+        design={{ entities: [{ kind: 'pipe', position: { x: 0, y: 0 } }] }}
+        entries={[]}
+        counts={[]}
+        progress={0}
+        onChange={onChange}
+      />,
+    );
+
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
+    viewport.setPointerCapture = () => undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'Erase' }));
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, clientX: 1, clientY: 1 });
+    fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 24, clientY: 24 });
+    fireEvent.pointerCancel(viewport, { pointerId: 1 });
+    fireEvent.pointerUp(viewport, { pointerId: 1, clientX: 24, clientY: 24 });
+
+    expect(viewport.querySelector('.cell-design-erase-selection')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('draws belts as directional one-tile entities', () => {
@@ -823,7 +905,6 @@ describe('CellDesign', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Draw belts' }));
     const viewport = screen.getByRole('region', { name: 'Design canvas' });
     viewport.setPointerCapture = () => undefined;
-    viewport.releasePointerCapture = () => undefined;
 
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, clientX: 13, clientY: 25 });
     fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 37, clientY: 25 });
