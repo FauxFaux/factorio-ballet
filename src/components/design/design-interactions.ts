@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useRef, type Dispatch, type StateUpdater } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type {
   DesignColumn,
   DesignDirection,
@@ -7,7 +7,7 @@ import type {
   DesignPosition,
 } from '../../compute/design.ts';
 import { paintBelts, straightBeltPath, type BeltDrag } from './design-belts.ts';
-import { TILE_SIZE, type ViewportPoint } from './design-entities.tsx';
+import { type ViewportPoint } from './design-entities.tsx';
 
 export type CursorMode = 'pan' | 'belt' | 'inserter' | 'erase';
 
@@ -27,7 +27,8 @@ interface DesignInteractionsOptions {
   entities: DesignEntity[];
   cursorMode: CursorMode;
   worldOrigin: ViewportPoint;
-  setPan: Dispatch<StateUpdater<ViewportPoint>>;
+  tileSize: number;
+  setPan: (update: (pan: ViewportPoint) => ViewportPoint) => void;
   onChange: (update: (column: DesignColumn) => DesignColumn) => void;
 }
 
@@ -36,6 +37,7 @@ export function useDesignInteractions({
   entities,
   cursorMode,
   worldOrigin,
+  tileSize,
   setPan,
   onChange,
 }: DesignInteractionsOptions) {
@@ -89,7 +91,7 @@ export function useDesignInteractions({
   const extendBeltDrag = (event: PointerEvent) => {
     const previous = beltDrag.current;
     if (!previous || previous.pointerId !== event.pointerId) return;
-    const next = straightBeltPath(previous, viewportToWorld(event, worldOrigin));
+    const next = straightBeltPath(previous, viewportToWorld(event, worldOrigin, tileSize));
     if (next.positions.length === 0) return;
     onChange((column) => paintBelts(column, previous.position, next.positions));
     beltDrag.current = { pointerId: event.pointerId, position: next.position, axis: next.axis };
@@ -130,10 +132,10 @@ export function useDesignInteractions({
     if (cursorMode === 'belt') {
       beltDrag.current = {
         pointerId: event.pointerId,
-        position: viewportToWorld(event, worldOrigin),
+        position: viewportToWorld(event, worldOrigin, tileSize),
       };
     } else if (cursorMode === 'inserter') {
-      const position = viewportToWorld(event, worldOrigin);
+      const position = viewportToWorld(event, worldOrigin, tileSize);
       onChange((column) => ({
         ...column,
         entities: [
@@ -149,7 +151,7 @@ export function useDesignInteractions({
   const onPointerMove = (event: PointerEvent) => {
     if (assemblerDrag.current?.pointerId === event.pointerId) {
       event.stopPropagation();
-      moveAssembler(event, assemblerDrag.current, onChange);
+      moveAssembler(event, assemblerDrag.current, tileSize, onChange);
       return;
     }
     if (beltDrag.current?.pointerId === event.pointerId) {
@@ -218,11 +220,15 @@ export function useDesignInteractions({
   };
 }
 
-function viewportToWorld(event: PointerEvent, worldOrigin: ViewportPoint): DesignPosition {
+function viewportToWorld(
+  event: PointerEvent,
+  worldOrigin: ViewportPoint,
+  tileSize: number,
+): DesignPosition {
   const bounds = event.currentTarget.getBoundingClientRect();
   return {
-    x: Math.floor((event.clientX - bounds.left - worldOrigin.x) / TILE_SIZE),
-    y: Math.floor((event.clientY - bounds.top - worldOrigin.y) / TILE_SIZE),
+    x: Math.floor((event.clientX - bounds.left - worldOrigin.x) / tileSize),
+    y: Math.floor((event.clientY - bounds.top - worldOrigin.y) / tileSize),
   };
 }
 
@@ -249,12 +255,13 @@ function replaceEntity(column: DesignColumn, index: number, entity: DesignEntity
 function moveAssembler(
   event: PointerEvent,
   drag: AssemblerDrag | undefined,
+  tileSize: number,
   onChange: DesignInteractionsOptions['onChange'],
 ) {
   if (!drag || drag.pointerId !== event.pointerId) return;
   const position = {
-    x: drag.position.x + Math.round((event.clientX - drag.x) / TILE_SIZE),
-    y: drag.position.y + Math.round((event.clientY - drag.y) / TILE_SIZE),
+    x: drag.position.x + Math.round((event.clientX - drag.x) / tileSize),
+    y: drag.position.y + Math.round((event.clientY - drag.y) / tileSize),
   };
   onChange((column) => {
     const entity = column.entities[drag.entityIndex];

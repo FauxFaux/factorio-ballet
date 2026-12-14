@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, screen } from '@testing-library/preact';
+import { act, cleanup, fireEvent, screen } from '@testing-library/preact';
 import { render } from '../../render-with-dataset.tsx';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellDesign } from '../../../src/components/design/cell-design.tsx';
 import { beltLoopEntityIndexes } from '../../../src/components/design/design-belts.ts';
 import { DesignScene } from '../../../src/components/design/design-scene.tsx';
@@ -316,36 +316,6 @@ describe('CellDesign', () => {
     );
   });
 
-  it('scrolls the grid and entities through the same viewport transform', () => {
-    render(
-      <CellDesign
-        design={{
-          entities: [
-            {
-              kind: 'assembler',
-              recipe: 'copper-cable',
-              position: { x: 8, y: 4 },
-              size: { width: 3, height: 2 },
-            },
-          ],
-        }}
-        entries={[]}
-        counts={[]}
-        progress={0}
-        onChange={() => undefined}
-      />,
-    );
-
-    const viewport = screen.getByRole('region', { name: 'Design canvas' });
-    const assembler = screen.getByRole('img', { name: 'Copper wire assembler at 8, 4' });
-
-    fireEvent.wheel(viewport, { deltaX: 12, deltaY: -24 });
-
-    expect(viewport.style.backgroundPosition).toBe('-12px 24px');
-    expect(assembler.style.left).toBe('84px');
-    expect(assembler.style.top).toBe('72px');
-  });
-
   it('pans the grid and entities together by dragging', () => {
     render(
       <CellDesign
@@ -374,9 +344,57 @@ describe('CellDesign', () => {
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
     fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 34, clientY: 8 });
 
-    expect(viewport.style.backgroundPosition).toBe('24px -12px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-x')).toBe('24px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-y')).toBe('-12px');
     expect(assembler.style.left).toBe('24px');
     expect(assembler.style.top).toBe('-12px');
+  });
+
+  it('zooms around the pointer, places entities on scaled tiles, and restores the home view', () => {
+    const onChange = vi.fn();
+    render(
+      <CellDesign
+        design={{ entities: [] }}
+        entries={[]}
+        counts={[]}
+        progress={0}
+        onChange={onChange}
+      />,
+    );
+
+    const viewport = screen.getByRole('region', { name: 'Design canvas' });
+    viewport.setPointerCapture = () => undefined;
+    const wheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: -2000,
+    });
+    Object.assign(wheel, { clientX: 24, clientY: 48 });
+    act(() => {
+      fireEvent(viewport, wheel);
+    });
+
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(viewport.style.getPropertyValue('--cell-design-grid-x')).toBe('-360px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-y')).toBe('-720px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-tile-size')).toBe('192px');
+    const world = viewport.querySelector<HTMLElement>('.cell-design-world');
+    expect(world?.style.transformOrigin).toBe('-360px -720px');
+    expect(world?.style.transform).toBe('scale(16)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Place inserters' }));
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, clientX: 25, clientY: 49 });
+    expect(onChange.mock.calls[0]?.[0]({ entities: [] }).entities).toEqual([
+      { kind: 'inserter', position: { x: 2, y: 4 }, direction: 'east' },
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+
+    expect(viewport.style.getPropertyValue('--cell-design-grid-x')).toBe('0px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-y')).toBe('0px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-tile-size')).toBe('12px');
+    expect(world?.style.transformOrigin).toBe('0px 0px');
+    expect(world?.style.transform).toBe('scale(1)');
   });
 
   it('moves an assembler to snapped integer tile coordinates without panning', () => {
@@ -413,7 +431,8 @@ describe('CellDesign', () => {
     fireEvent.pointerUp(viewport, { pointerId: 1 });
 
     expect(column.entities[0].position).toEqual({ x: 10, y: 3 });
-    expect(viewport.style.backgroundPosition).toBe('0px 0px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-x')).toBe('0px');
+    expect(viewport.style.getPropertyValue('--cell-design-grid-y')).toBe('0px');
   });
 
   it('erases an entity when erase mode is active', () => {

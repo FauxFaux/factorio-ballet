@@ -1,6 +1,5 @@
 .cell-design,
 .design-preview {
-  --cell-design-major-grid-size: calc(var(--cell-design-tile-size) * 15);
   --cell-design-paper: midnightblue;
   --cell-design-grid: cornflowerblue;
   --cell-design-grid-major: lightsteelblue;
@@ -48,33 +47,46 @@
 
 .cell-design-viewport,
 .design-preview-world {
+  --cell-design-grid-spacing: var(--cell-design-grid-tile-size, var(--cell-design-tile-size));
+  --cell-design-major-grid-size: calc(var(--cell-design-grid-spacing) * 15);
   background-color: var(--cell-design-paper);
+  --cell-design-grid-x: 0px;
+  --cell-design-grid-y: 0px;
+  --cell-design-major-line: color-mix(in srgb, var(--cell-design-grid-major) 50%, transparent);
+  --cell-design-minor-line: color-mix(in srgb, var(--cell-design-grid) 30%, transparent);
   background-image:
-    linear-gradient(
+    repeating-linear-gradient(
       to right,
-      color-mix(in srgb, var(--cell-design-grid-major) 50%, transparent) 0 1px,
-      transparent 1px
+      var(--cell-design-major-line) var(--cell-design-grid-x) calc(var(--cell-design-grid-x) + 1px),
+      transparent calc(var(--cell-design-grid-x) + 1px)
+        calc(var(--cell-design-grid-x) + var(--cell-design-major-grid-size))
     ),
-    linear-gradient(
+    repeating-linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--cell-design-grid-major) 50%, transparent) 0 1px,
-      transparent 1px
+      var(--cell-design-major-line) var(--cell-design-grid-y) calc(var(--cell-design-grid-y) + 1px),
+      transparent calc(var(--cell-design-grid-y) + 1px)
+        calc(var(--cell-design-grid-y) + var(--cell-design-major-grid-size))
     ),
-    linear-gradient(
+    repeating-linear-gradient(
       to right,
-      color-mix(in srgb, var(--cell-design-grid) 30%, transparent) 0 1px,
-      transparent 1px
+      var(--cell-design-minor-line) var(--cell-design-grid-x) calc(var(--cell-design-grid-x) + 1px),
+      transparent calc(var(--cell-design-grid-x) + 1px)
+        calc(var(--cell-design-grid-x) + var(--cell-design-grid-spacing))
     ),
-    linear-gradient(
+    repeating-linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--cell-design-grid) 30%, transparent) 0 1px,
-      transparent 1px
+      var(--cell-design-minor-line) var(--cell-design-grid-y) calc(var(--cell-design-grid-y) + 1px),
+      transparent calc(var(--cell-design-grid-y) + 1px)
+        calc(var(--cell-design-grid-y) + var(--cell-design-grid-spacing))
     );
+}
+
+.design-preview-world {
   background-size:
     var(--cell-design-major-grid-size) var(--cell-design-major-grid-size),
     var(--cell-design-major-grid-size) var(--cell-design-major-grid-size),
-    var(--cell-design-tile-size) var(--cell-design-tile-size),
-    var(--cell-design-tile-size) var(--cell-design-tile-size);
+    var(--cell-design-grid-spacing) var(--cell-design-grid-spacing),
+    var(--cell-design-grid-spacing) var(--cell-design-grid-spacing);
 }
 
 .cell-design-viewport {
@@ -86,6 +98,23 @@
   overflow: hidden;
   touch-action: none;
   cursor: grab;
+}
+
+.cell-design-world {
+  position: absolute;
+  inset: 0;
+}
+
+.cell-design-origin {
+  position: absolute;
+  top: var(--cell-design-grid-y);
+  left: var(--cell-design-grid-x);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: white;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .cell-design-viewport:active {
@@ -108,6 +137,7 @@
   gap: 4px;
 }
 
+.cell-design-home,
 .cell-design-erase,
 .cell-design-belt-mode,
 .cell-design-inserter-mode {
@@ -120,6 +150,7 @@
   cursor: pointer;
 }
 
+.cell-design-home:hover,
 .cell-design-erase:hover,
 .cell-design-erase[aria-pressed="true"],
 .cell-design-belt-mode:hover,

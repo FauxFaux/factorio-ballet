@@ -1,13 +1,15 @@
 import './cell-design.css';
-import { ArrowRightIcon, ChevronRightIcon, TrashIcon } from '@primer/octicons-react';
+import { ArrowRightIcon, ChevronRightIcon, HomeIcon, TrashIcon } from '@primer/octicons-react';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { entryMachine, entryRecipe, type CellEntry } from '../../cell.ts';
 import type { DesignBlueprint } from '../../compute/design.ts';
 import { useDataset } from '../../dataset/context.tsx';
-import { TILE_SIZE, type ViewportPoint } from './design-entities.tsx';
+import { TILE_SIZE } from './design-entities.tsx';
 import { type CursorMode, useDesignInteractions } from './design-interactions.ts';
 import { DesignScene } from './design-scene.tsx';
 import { RecipeButton } from './recipe-button.tsx';
+
+const homeCamera = { pan: { x: 0, y: 0 }, zoom: 1 };
 
 export function CellDesign({
   design,
@@ -26,7 +28,7 @@ export function CellDesign({
   const { data } = ds;
   const viewport = useRef<HTMLDivElement>(null);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
-  const [pan, setPan] = useState<ViewportPoint>({ x: 0, y: 0 });
+  const [{ pan, zoom }, setCamera] = useState(homeCamera);
   const [cursorMode, setCursorMode] = useState<CursorMode>('pan');
 
   useLayoutEffect(() => {
@@ -48,14 +50,15 @@ export function CellDesign({
   }, []);
 
   const worldOrigin = {
-    x: Math.round(viewportSize.width / 2 + pan.x),
-    y: Math.round(viewportSize.height / 2 + pan.y),
+    x: Math.round(viewportSize.width / 2) + pan.x,
+    y: Math.round(viewportSize.height / 2) + pan.y,
   };
   const interactions = useDesignInteractions({
     entities: design.entities,
     cursorMode,
     worldOrigin,
-    setPan,
+    tileSize: TILE_SIZE * zoom,
+    setPan: (update) => setCamera((camera) => ({ ...camera, pan: update(camera.pan) })),
     onChange,
   });
   const machinesByRecipe = Object.fromEntries(
@@ -85,24 +88,59 @@ export function CellDesign({
         class={`cell-design-viewport${cursorMode === 'erase' ? ' cell-design-viewport-erase' : ''}${cursorMode === 'belt' ? ' cell-design-viewport-belt' : ''}${cursorMode === 'inserter' ? ' cell-design-viewport-inserter' : ''}`}
         role="region"
         aria-label="Design canvas"
-        style={{ backgroundPosition: `${worldOrigin.x}px ${worldOrigin.y}px` }}
+        style={{
+          '--cell-design-grid-x': `${worldOrigin.x}px`,
+          '--cell-design-grid-y': `${worldOrigin.y}px`,
+          '--cell-design-grid-tile-size': `${TILE_SIZE * zoom}px`,
+        }}
         {...interactions}
         onWheel={(event) => {
           event.preventDefault();
-          setPan((current) => ({ x: current.x - event.deltaX, y: current.y - event.deltaY }));
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const x = event.clientX - bounds.left - Math.round(viewportSize.width / 2);
+          const y = event.clientY - bounds.top - Math.round(viewportSize.height / 2);
+          const delta =
+            event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1);
+          setCamera((camera) => {
+            const zoom = Math.max(0.25, Math.min(16, camera.zoom * Math.exp(-delta * 0.002)));
+            if (zoom === camera.zoom) return camera;
+            const ratio = zoom / camera.zoom;
+            return {
+              zoom,
+              pan: { x: x + (camera.pan.x - x) * ratio, y: y + (camera.pan.y - y) * ratio },
+            };
+          });
         }}
       >
-        <DesignScene
-          column={design}
-          worldOrigin={worldOrigin}
-          recipes={recipes}
-          machinesByRecipe={machinesByRecipe}
-          onEntityEnter={interactions.onEntityEnter}
-          onEntityLeave={interactions.onEntityLeave}
-        />
+        <div
+          class="cell-design-world"
+          style={{
+            transformOrigin: `${worldOrigin.x}px ${worldOrigin.y}px`,
+            transform: `scale(${zoom})`,
+          }}
+        >
+          <DesignScene
+            column={design}
+            worldOrigin={worldOrigin}
+            recipes={recipes}
+            machinesByRecipe={machinesByRecipe}
+            onEntityEnter={interactions.onEntityEnter}
+            onEntityLeave={interactions.onEntityLeave}
+          />
+        </div>
+        <span class="cell-design-origin" aria-hidden="true" />
       </div>
       <aside class="cell-design-sidebar" aria-label="Design controls">
         <div class="cell-design-toolbar" role="group" aria-label="Tools">
+          <button
+            type="button"
+            class="cell-design-home"
+            aria-label="Home"
+            title="Center the origin at 100% zoom"
+            onClick={() => setCamera(homeCamera)}
+          >
+            <HomeIcon aria-hidden="true" />
+          </button>
           <button
             type="button"
             class="cell-design-belt-mode"
