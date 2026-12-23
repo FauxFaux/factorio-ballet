@@ -13,7 +13,7 @@ vi.mock('../../src/components/recipe-suggestions/suggestions.ts', () => ({
 
 afterEach(cleanup);
 
-it('reuses recipe paths across canvas edits and refreshes them when recipe entries change', () => {
+it('reuses recipe paths across canvas and count edits and refreshes them on recipe changes', () => {
   const cell = {
     entries: [{ recipe: 'copper-cable' }],
     design: { entities: [] },
@@ -34,5 +34,16 @@ it('reuses recipe paths across canvas edits and refreshes them when recipe entri
 
   const updatedCell = { ...editedCell, entries: [{ recipe: 'copper-cable', count: 2 }] };
   rerender(<App uss={[{ ...state, cl: [updatedCell] }, setState]} />);
+  expect(suggestedRecipePaths).toHaveBeenCalledTimes(1);
+
+  const replacedRecipe = { ...updatedCell, entries: [{ recipe: 'iron-gear-wheel', count: 2 }] };
+  rerender(<App uss={[{ ...state, cl: [replacedRecipe] }, setState]} />);
   expect(suggestedRecipePaths).toHaveBeenCalledTimes(2);
+
+  const changedMachine = {
+    ...replacedRecipe,
+    entries: [{ ...replacedRecipe.entries[0], machine: 'assembling-machine-1' }],
+  };
+  rerender(<App uss={[{ ...state, cl: [changedMachine] }, setState]} />);
+  expect(suggestedRecipePaths).toHaveBeenCalledTimes(3);
 });

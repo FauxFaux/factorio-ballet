@@ -4,7 +4,7 @@ import type { ModuleCategory, ModuleMatch } from '../data/modules.ts';
 import type { BeaconMatch, BeltMatch } from '../data/index.ts';
 import { isBarrelling, isUnbarrelling, isVoid, packagingDirection } from '../compute/recipes.ts';
 import { selectPackLandmarks, type Landmark } from '../compute/landmarks.ts';
-import { resourceChainFinder } from '../compute/void-path.ts';
+import { resourceChainFinder, voidPlanFinder } from '../compute/void-path.ts';
 
 function machineComplexity(data: StaticData, machine: Machine): number | undefined {
   if (machine.item === undefined) return machine.kind === 'character' ? 0 : undefined;
@@ -109,6 +109,7 @@ export function buildBeltTiers(data: StaticData): readonly BeltMatch[] {
 }
 
 export interface SuggestionPlanIndex {
+  voidPlans: ReturnType<typeof voidPlanFinder>;
   resourceChains: ReturnType<typeof resourceChainFinder>;
   producers: ReadonlyMap<ResourceId, readonly string[]>;
   consumers: ReadonlyMap<ResourceId, readonly string[]>;
@@ -144,6 +145,7 @@ export function buildSuggestionPlanIndex(data: StaticData): SuggestionPlanIndex 
   const { production: producers, packaging: packagingProducers } = indexRecipes('products');
   const { production: consumers, packaging: packagingConsumers } = indexRecipes('ingredients');
   return {
+    voidPlans: voidPlanFinder(data),
     resourceChains: resourceChainFinder(data),
     producers,
     consumers,

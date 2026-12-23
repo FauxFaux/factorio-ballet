@@ -3,7 +3,7 @@ import type { StaticData } from '../../types.ts';
 import type { SuggestionPlanIndex } from '../../dataset/precompute.ts';
 import { isBarrelling, isUnbarrelling } from '../../compute/recipes.ts';
 import type { ResourceId } from '../../types.ts';
-import { voidPlanFinder, type ResourceChain, type VoidPlan } from '../../compute/void-path.ts';
+import type { ResourceChain, VoidPlan } from '../../compute/void-path.ts';
 import {
   consumerCount,
   isResourceChain,
@@ -219,7 +219,6 @@ export function suggestedRecipePaths(
   context?: CellContext,
   progress = context?.progress ?? 0,
 ): PathSuggestion[] {
-  const staticVoidPlans = voidPlanFinder(data);
   const freeOneStepProducts = new Set(data.suggestionPreload.fromAirOneStepProducts);
   const searched = new Set(usedSearchResources(data, search, cell, context));
   const iface = cell && cellInterface(data, cell, context);
@@ -248,7 +247,7 @@ export function suggestedRecipePaths(
   const chains = suggestedResourceChains(data, index, cell, CANDIDATES_PER_RESOURCE, context);
   const resourceSuggestions = suggestedVoidResources(data, search, cell, resource, context).flatMap(
     (id) => {
-      const plans = staticVoidPlans(id, CANDIDATES_PER_RESOURCE);
+      const plans = index.voidPlans(id, CANDIDATES_PER_RESOURCE);
       const resourceChains = chains.get(id) ?? [];
       if (!searched.has(id) && id !== resource && !plans.length && !resourceChains.length)
         return [];

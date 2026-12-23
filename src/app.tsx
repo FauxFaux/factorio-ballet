@@ -1,6 +1,6 @@
 import './app.css';
-import { useMemo, useState } from 'preact/hooks';
-import { cellInterface, hasRecipe, newCell, scopeOf, withRecipe } from './cell.ts';
+import { useMemo, useRef, useState } from 'preact/hooks';
+import { cellInterface, hasRecipe, newCell, scopeOf, withRecipe, type Cell } from './cell.ts';
 import { resolveChosen } from './data/index.ts';
 import { field, type State } from './ts.ts';
 import type { MachineId, ResourceId } from './types.ts';
@@ -57,16 +57,17 @@ export function App({ uss }: { uss: State<UrlState> }) {
   /* The cell being worked on, if any: what a recipe added from the search joins, and what the
    * search's `@in`/`@out` queries mean. Nothing else in the app needs to know which cell that is. */
   const cell = us.cl[us.ci];
-  // Canvas edits replace the cell while preserving the inputs to recipe search.
-  const { entries, imports, exports } = cell ?? {};
-  const recipeCell = useMemo(
-    () => (entries === undefined ? undefined : { entries, imports, exports }),
-    [entries, imports, exports],
-  );
+  const recipeCell = useRef<Cell | undefined>(undefined);
+  if (!sameRecipeCell(recipeCell.current, cell)) {
+    recipeCell.current = cell
+      ? { entries: cell.entries, imports: cell.imports, exports: cell.exports }
+      : undefined;
+  }
+  const searchCell = recipeCell.current;
   const scope = useMemo(
     () =>
-      recipeCell ? scopeOf(cellInterface(data, recipeCell, { ds, progress, chosen })) : undefined,
-    [ds, data, recipeCell, progress, chosen],
+      searchCell ? scopeOf(cellInterface(data, searchCell, { ds, progress, chosen })) : undefined,
+    [ds, data, searchCell, progress, chosen],
   );
 
   /* Both branches write `cl` and `ci` together, which is why this is not two `field` setters: the
@@ -149,7 +150,7 @@ export function App({ uss }: { uss: State<UrlState> }) {
               chosen={chosen}
               resource={selectedResource}
               search={recipeSearch[0]}
-              cell={recipeCell}
+              cell={searchCell}
               progress={progress}
               onAdd={(recipe) => addRecipe(recipe, undefined)}
               inCell={(recipe) => !!cell && hasRecipe(cell, recipe)}
@@ -178,5 +179,35 @@ export function App({ uss }: { uss: State<UrlState> }) {
         </>
       )}
     </main>
+  );
+}
+
+// Search and suggestions use per-recipe flows. Machine and module choices can change the
+// burner fuel flows, while the number of machines only changes the solved cell's rates.
+function sameRecipeCell(previous: Cell | undefined, cell: Cell | undefined): boolean {
+  if (previous === cell) return true;
+  if (
+    !previous ||
+    !cell ||
+    previous.imports !== cell.imports ||
+    previous.exports !== cell.exports
+  ) {
+    return false;
+  }
+  return (
+    previous.entries === cell.entries ||
+    (previous.entries.length === cell.entries.length &&
+      cell.entries.every((entry, index) => {
+        const old = previous.entries[index];
+        return (
+          old === entry ||
+          (old.recipe === entry.recipe &&
+            old.machine === entry.machine &&
+            old.modules === entry.modules &&
+            old.productivityModules === entry.productivityModules &&
+            old.speedModules === entry.speedModules &&
+            old.beacons === entry.beacons)
+        );
+      }))
   );
 }
