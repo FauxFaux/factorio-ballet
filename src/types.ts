@@ -78,7 +78,7 @@ export type StaticDataPacked = {
   >;
   resources: Record<
     string,
-    { h?: string; z?: number; x?: number; v?: number; c?: string; b?: ResourceId }
+    { h?: string; z?: number; x?: number; v?: number; c?: string | string[]; b?: ResourceId }
   >;
   machines: Record<
     string,
@@ -313,8 +313,8 @@ export interface Resource {
   complexity?: number;
   /** Item fuel energy in megajoules. Absent for non-fuels, including fluids. */
   fuelValue?: number;
-  /** The item's fuel-category prototype id, such as `chemical`. */
-  fuelCategory?: string;
+  /** The item's fuel-category prototype IDs, such as `chemical`. */
+  fuelCategories?: string[];
   /** Item left after burning this fuel, if any. */
   burntResult?: ResourceId;
 }

@@ -234,21 +234,37 @@ function* burningFuelCells(
   for (const key of ITEM_KEYS) {
     for (const [id, fuel] of entriesOf(raw[key] ?? {})) {
       if (fuel.hidden || fuel.parameter || !fuel.burnt_result || !fuel.fuel_value) continue;
-      const fuelCategory = fuel.fuel_category ?? 'chemical';
-      const machines = byFuelCategory.get(fuelCategory);
-      if (!machines?.length) continue;
+      const categories = itemFuelCategories(fuel);
+      const machines = new Map<string, SyntheticMachine>();
+      for (const category of categories) {
+        for (const machine of byFuelCategory.get(category) ?? []) {
+          machines.set(machine.id, machine);
+        }
+      }
+      if (!machines.size) continue;
 
       yield {
         id: `synthetic:burning-${id}`,
-        category: `synthetic-reactor:${fuelCategory}`,
+        category:
+          categories.length === 1
+            ? `synthetic-reactor:${categories[0]}`
+            : `synthetic-reactor-fuel:${id}`,
         name: { verb: 'Burning', locale: 'item', source: id },
         duration: energyInMegajoules(fuel.fuel_value),
         ingredients: [{ type: 'item', name: id, amount: 1 }],
         products: [{ type: 'item', name: fuel.burnt_result, amount: 1 }],
-        machines,
+        machines: [...machines.values()],
       };
     }
   }
+}
+
+/** Factorio 2.1 exports an array. Older dumps store a single category. */
+export function itemFuelCategories(item: {
+  fuel_category?: string;
+  fuel_categories?: string[];
+}): string[] {
+  return item.fuel_categories ?? [item.fuel_category ?? 'chemical'];
 }
 
 /** Parse an energy amount in Factorio's string format and return MJ. */

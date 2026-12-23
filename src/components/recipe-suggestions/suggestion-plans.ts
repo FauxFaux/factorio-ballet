@@ -1,4 +1,5 @@
 import { cellInterface, scopeOf, type Cell, type CellContext } from '../../cell.ts';
+import { packagingDirection } from '../../compute/recipes.ts';
 import { parseSearch } from '../../data/search.ts';
 import type { ResourceId, StaticData } from '../../types.ts';
 import type { ResourceChain, VoidPlan } from '../../compute/void-path.ts';
@@ -217,6 +218,41 @@ export function suggestedFewConsumerOutputs(
   return suggestedFewRecipeInterfaces(data, cell, 'outputs', index.consumers, context).map(
     withoutTargetInput,
   );
+}
+
+export function suggestedPackaging(
+  data: StaticData,
+  index: SuggestionPlanIndex,
+  cell: Cell,
+  context?: CellContext,
+) {
+  const { inputs, outputs } = cellInterface(data, cell, context);
+  return [
+    ...inputs.flatMap((resource) =>
+      (index.packagingProducers.get(resource) ?? []).map((id) => {
+        const recipe = data.recipes[id];
+        return {
+          kind: 'input' as const,
+          plan: {
+            ...directSuggestion(resource, id, recipe),
+            packagingFallback: packagingDirection(id, recipe) === 'unbox',
+          },
+        };
+      }),
+    ),
+    ...outputs.flatMap((resource) =>
+      (index.packagingConsumers.get(resource) ?? []).map((id) => {
+        const recipe = data.recipes[id];
+        return {
+          kind: 'output' as const,
+          plan: {
+            ...withoutTargetInput(directSuggestion(resource, id, recipe)),
+            packagingFallback: packagingDirection(id, recipe) === 'box',
+          },
+        };
+      }),
+    ),
+  ];
 }
 
 export function producerCount(index: SuggestionPlanIndex, resource: ResourceId) {

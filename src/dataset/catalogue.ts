@@ -2,6 +2,7 @@ import type { DatasetId } from './index.ts';
 import { bobAngs } from './catalogue/bobang.ts';
 import { spaceAge } from './catalogue/space-age.ts';
 import { k2 } from './catalogue/k2.ts';
+import { nullius } from './catalogue/nullius.ts';
 import type { DatasetInput } from './types.ts';
 
 interface DatasetCatalogueEntry {
@@ -14,6 +15,10 @@ export const datasetCatalogue = {
   k2: {
     label: 'Krastorio 2',
     load: async () => k2(),
+  },
+  nullius: {
+    label: 'Nullius',
+    load: async () => nullius(),
   },
   'bobang-ju7': {
     label: "Bob's and Angel's",

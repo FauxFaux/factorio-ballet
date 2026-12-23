@@ -63,7 +63,7 @@ export function decodeStaticData(data: StaticDataPacked): StaticData {
           stackSize: resource.z,
           complexity: resource.x,
           fuelValue: resource.v,
-          fuelCategory: resource.c,
+          fuelCategories: typeof resource.c === 'string' ? [resource.c] : resource.c,
           burntResult: resource.b,
         },
       ]),

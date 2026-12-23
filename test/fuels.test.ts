@@ -51,8 +51,8 @@ const data: StaticData = {
     'item:electric': { complexity: 1 },
     'item:ore': {},
     'item:plate': {},
-    'item:angels-solid-coke': { fuelValue: 4, fuelCategory: 'chemical' },
-    'item:coal': { fuelValue: 2, fuelCategory: 'chemical' },
+    'item:angels-solid-coke': { fuelValue: 4, fuelCategories: ['chemical'] },
+    'item:coal': { fuelValue: 2, fuelCategories: ['chemical'] },
   },
   modules: {
     speed: { category: 'speed', tier: 1, speed: 0.5, consumption: 0.5 },

@@ -1,9 +1,10 @@
-import { isVoid } from './recipes.ts';
+import { isVoid, packagingDirection } from './recipes.ts';
 import { productAmount } from './flow.ts';
 import type { Recipe, ResourceId, StaticData } from '../types.ts';
 
 export interface VoidPlan {
   recipes: string[];
+  packagingFallback?: boolean;
 }
 
 /** A short route from one cell edge to another, leaving its side flows at the boundary. */
@@ -27,8 +28,7 @@ interface RecipeIndex {
   producers: Map<ResourceId, string[]>;
 }
 
-interface ChainState {
-  recipes: string[];
+interface ChainState extends VoidPlan {
   resource: ResourceId;
   seen: Set<ResourceId>;
   complexity: number;
@@ -41,6 +41,24 @@ const MAX_VISITED = 50_000;
 const MAX_CHAIN_STEPS = 6;
 const AMOUNT_EPSILON = 1e-9;
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
+
+/** Keep breadth-first order within each tier and explore productive routes first. */
+function planQueue<T extends VoidPlan>(initial: T) {
+  const preferred = [initial];
+  const fallback: T[] = [];
+  let preferredIndex = 0;
+  let fallbackIndex = 0;
+  return {
+    push(state: T) {
+      (state.packagingFallback ? fallback : preferred).push(state);
+    },
+    take(): T | undefined {
+      if (preferredIndex < preferred.length) return preferred[preferredIndex++];
+      if (fallbackIndex < fallback.length) return fallback[fallbackIndex++];
+      return undefined;
+    },
+  };
+}
 
 function terminal(recipe: Recipe): boolean {
   return recipe.products.length === 0 || isVoid(recipe);
@@ -120,6 +138,21 @@ function chainEffects(balance: Map<ResourceId, number>, source: ResourceId, targ
   };
 }
 
+function completedChain(state: ChainState, source: ResourceId): ResourceChain | undefined {
+  if (
+    (state.balance.get(state.resource) ?? 0) <= AMOUNT_EPSILON ||
+    (state.balance.get(source) ?? 0) >= -AMOUNT_EPSILON
+  )
+    return undefined;
+  const plan: ResourceChain = {
+    recipes: state.recipes,
+    target: state.resource,
+    ...chainEffects(state.balance, source, state.resource),
+  };
+  if (state.packagingFallback) plan.packagingFallback = true;
+  return plan;
+}
+
 /** Put source recipes before the transformations which need them. */
 function executionOrder(ids: string[], initial: ResourceId, data: Pick<StaticData, 'recipes'>) {
   const available = new Set<ResourceId>([initial]);
@@ -144,15 +177,17 @@ function findVoidPlans(
   index: RecipeIndex,
   maxResults = MAX_RESULTS,
 ): VoidPlan[] {
-  const queue: SearchState[] = [{ recipes: [], dispose: [resource], supply: [] }];
-  let queueIndex = 0;
+  const queue = planQueue<SearchState>({ recipes: [], dispose: [resource], supply: [] });
   const seen = new Map<string, number>();
   const results: VoidPlan[] = [];
 
-  while (queueIndex < queue.length && results.length < maxResults && seen.size < MAX_VISITED) {
-    const state = queue[queueIndex++]!;
+  while (results.length < maxResults && seen.size < MAX_VISITED) {
+    const state = queue.take();
+    if (!state) break;
     if (state.dispose.length === 0 && state.supply.length === 0) {
-      results.push({ recipes: executionOrder(state.recipes, resource, data) });
+      const plan: VoidPlan = { recipes: executionOrder(state.recipes, resource, data) };
+      if (state.packagingFallback) plan.packagingFallback = true;
+      results.push(plan);
       continue;
     }
     if (state.recipes.length >= MAX_STEPS) continue;
@@ -171,12 +206,15 @@ function findVoidPlans(
         .filter((ingredient) => !disposing || ingredient !== target);
       const next: SearchState = {
         recipes: [...state.recipes, id],
+        packagingFallback:
+          state.packagingFallback ||
+          packagingDirection(id, recipe) === (disposing ? 'box' : 'unbox'),
         dispose: unique([...state.dispose.slice(disposing ? 1 : 0), ...otherProducts]),
         supply: unique([...state.supply.slice(disposing ? 0 : 1), ...otherIngredients]).filter(
           (needed) => !otherProducts.includes(needed),
         ),
       };
-      const key = stateKey(next);
+      const key = next.packagingFallback ? `packaging:${stateKey(next)}` : stateKey(next);
       const previous = seen.get(key);
       if (previous !== undefined && previous <= next.recipes.length) continue;
       seen.set(key, next.recipes.length);
@@ -235,20 +273,32 @@ export function resourceChainFinder(
     const previous = cached.get(key);
     if (previous) return previous;
 
-    const queue: ChainState[] = [
-      { recipes: [], resource: source, seen: new Set([source]), complexity: 0, balance: new Map() },
-    ];
+    const queue = planQueue<ChainState>({
+      recipes: [],
+      resource: source,
+      seen: new Set([source]),
+      complexity: 0,
+      balance: new Map(),
+    });
     const results: ResourceChain[] = [];
-    let queueIndex = 0;
+    let visited = 0;
 
-    while (queueIndex < queue.length && results.length < maxResults && queueIndex < MAX_VISITED) {
-      const state = queue[queueIndex++]!;
+    while (results.length < maxResults && visited < MAX_VISITED) {
+      const state = queue.take();
+      if (!state) break;
+      if (wanted.has(state.resource)) {
+        const plan = completedChain(state, source);
+        if (plan) results.push(plan);
+        continue;
+      }
+      visited++;
       if (state.recipes.length >= MAX_CHAIN_STEPS) continue;
 
       const next = (index.consumers.get(state.resource) ?? [])
         .filter((id) => !state.recipes.includes(id))
         .flatMap((id) => {
           const recipe = data.recipes[id]!;
+          const packaging = packagingDirection(id, recipe);
           const recipeNet = balances.get(id)!;
           const consumption = -(recipeNet.get(state.resource) ?? 0);
           if (consumption <= AMOUNT_EPSILON) return [];
@@ -273,6 +323,11 @@ export function resourceChainFinder(
                 id,
                 resource,
                 balance,
+                packagingFallback:
+                  state.packagingFallback ||
+                  (wanted.has(resource)
+                    ? packaging === 'unbox'
+                    : state.recipes.length === 0 && packaging === 'box'),
                 complexity:
                   state.complexity +
                   sideFlows.reduce(
@@ -285,27 +340,20 @@ export function resourceChainFinder(
         .sort((a, b) => a.complexity - b.complexity || a.id.localeCompare(b.id));
 
       for (const candidate of next) {
-        const recipes = [...state.recipes, candidate.id];
-        if (wanted.has(candidate.resource)) {
-          if (
-            (candidate.balance.get(candidate.resource) ?? 0) <= AMOUNT_EPSILON ||
-            (candidate.balance.get(source) ?? 0) >= -AMOUNT_EPSILON
-          )
-            continue;
-          results.push({
-            recipes,
-            target: candidate.resource,
-            ...chainEffects(candidate.balance, source, candidate.resource),
-          });
+        const nextState = {
+          recipes: [...state.recipes, candidate.id],
+          resource: candidate.resource,
+          seen: new Set([...state.seen, candidate.resource]),
+          complexity: candidate.complexity,
+          balance: candidate.balance,
+          packagingFallback: candidate.packagingFallback,
+        };
+        if (wanted.has(candidate.resource) && !candidate.packagingFallback) {
+          const plan = completedChain(nextState, source);
+          if (plan) results.push(plan);
           if (results.length >= maxResults) break;
         } else {
-          queue.push({
-            recipes,
-            resource: candidate.resource,
-            seen: new Set([...state.seen, candidate.resource]),
-            complexity: candidate.complexity,
-            balance: candidate.balance,
-          });
+          queue.push(nextState);
         }
       }
     }

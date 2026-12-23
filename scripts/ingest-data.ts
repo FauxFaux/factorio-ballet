@@ -13,12 +13,14 @@ import { analyse } from './complexity.ts';
 import { packStaticData } from './pack-static-data.ts';
 import {
   energyInMegajoules,
+  itemFuelCategories,
   placingItems,
   powerInMegawatts,
   syntheticRecipes,
 } from './synthetic.ts';
 import { checkBelts, handleBelts } from './ingest/belts.ts';
 import { checkInserters, handleInserters, inserterCapacityBonuses } from './ingest/inserters.ts';
+import { isNulliusStarterRepair } from './ingest/nullius.ts';
 import { fromAirSuggestionStages } from '../src/compute/from-air.ts';
 import { singleStepVoidableResources } from '../src/compute/void-path.ts';
 import type {
@@ -99,7 +101,10 @@ async function main() {
   for (const key of ITEM_KEYS) {
     for (const [itemId, item] of entriesOf(v[key] ?? {})) {
       const id = `item:${itemId}` as const;
-      if ((item.hidden || item.parameter) && !referenced.has(id)) {
+      if (
+        (item.hidden || item.parameter || isNulliusStarterRepair(itemId)) &&
+        !referenced.has(id)
+      ) {
         dropped++;
         continue;
       }
@@ -108,7 +113,7 @@ async function main() {
         human: resolveLocale(itemId, locales, 'item'),
         stackSize: item.stack_size,
         fuelValue: item.fuel_value ? energyInMegajoules(item.fuel_value) : undefined,
-        fuelCategory: item.fuel_value ? (item.fuel_category ?? 'chemical') : undefined,
+        fuelCategories: item.fuel_value ? itemFuelCategories(item) : undefined,
         burntResult: item.burnt_result ? `item:${item.burnt_result}` : undefined,
       };
     }
@@ -124,7 +129,7 @@ async function main() {
       human: resolveLocale(fluidId, locales, 'fluid'),
     };
   }
-  console.log(`Resources: ${Object.keys(resources).length} (dropped ${dropped} hidden/parameter)`);
+  console.log(`Resources: ${Object.keys(resources).length} (excluded ${dropped})`);
 
   // A recipe referencing a resource we never emitted means ITEM_KEYS is missing a subtype.
   const dangling = new Set<ResourceId>();
@@ -145,9 +150,7 @@ async function main() {
     );
   }
   const fuelCategories = new Set(
-    Object.values(resources).flatMap((resource) =>
-      resource.fuelCategory ? [resource.fuelCategory] : [],
-    ),
+    Object.values(resources).flatMap((resource) => resource.fuelCategories ?? []),
   );
   const burnerCategoriesWithoutFuel = new Set(
     Object.values(machines)
@@ -388,13 +391,14 @@ function handleRecipes(v: RawData['recipe'], locales: Record<string, RLocale>) {
 
   const recipes: Record<string, Recipe> = Object.fromEntries(
     Object.entries(v)
-      .filter(([, r]) => {
+      .filter(([id, r]) => {
         // `hidden` is how mods disable a recipe without deleting it; `parameter` marks the
         // blueprint-parameter placeholders, which have no ingredients or results at all.
         if (
           (!r.hidden ||
             (r as typeof r & { categories?: string[] }).categories?.includes('recycling')) &&
-          !r.parameter
+          !r.parameter &&
+          !isNulliusStarterRepair(id)
         )
           return true;
         skipped++;
@@ -436,7 +440,7 @@ function handleRecipes(v: RawData['recipe'], locales: Record<string, RLocale>) {
     r.products.filter((p) => p.ignoredByProductivity),
   ).length;
   console.log(
-    `Recipes: ${Object.keys(recipes).length} (dropped ${skipped} hidden/parameter),` +
+    `Recipes: ${Object.keys(recipes).length} (excluded ${skipped}),` +
       ` ${productive} allowing productivity, ${voided} results which are never produced,` +
       ` ${catalysed} results part catalyst`,
   );
@@ -556,9 +560,8 @@ function point(position: unknown): [number, number] {
 }
 
 /**
- * Preserve each recipe-fluid box around its physical connections. The raw type permits alternate
- * `positions` forms for rotated connections, but the current dump uses one `position` for every
- * crafting-machine connection; reject a new form so we do not silently omit pipes from a layout.
+ * Preserve each recipe-fluid box around its north-facing physical connections.
+ * An orientation-specific `positions` tuple starts with the north-facing position.
  */
 export function machineFluidBoxes(
   fluidBoxes: FluidBox[] | undefined,
@@ -567,10 +570,7 @@ export function machineFluidBoxes(
   return fluidBoxes.map((box) => ({
     productionType: box.production_type ?? 'none',
     connections: box.pipe_connections.map((connection) => {
-      if (!connection.position || connection.positions || !Array.isArray(connection.position)) {
-        throw new Error('Expected each machine pipe connection to have one array position');
-      }
-      const [x, y] = connection.position;
+      const [x, y] = point(connection.position ?? connection.positions?.[0]);
       return {
         position: { x, y },
         direction: pipeDirection(connection.direction),

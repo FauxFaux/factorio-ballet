@@ -11,6 +11,7 @@ import {
   suggestedFewConsumerOutputs,
   suggestedFewProducerInputs,
   suggestedFreeInputs,
+  suggestedPackaging,
   suggestedResourceChains,
   suggestedSoleConsumerOutputs,
   suggestedSoleProducerInputs,
@@ -269,6 +270,11 @@ export function suggestedRecipePaths(
       consumerCount(index, plan.target),
     ),
   );
+  const packagingSuggestions = cell
+    ? suggestedPackaging(data, index, cell, context).map(({ kind, plan }) =>
+        pathSuggestion(data, plan.target, kind, plan, existingInputs, existingOutputs, present),
+      )
+    : [];
   const ranked = [
     ...resourceSuggestions,
     ...inputSuggestions,
@@ -276,8 +282,10 @@ export function suggestedRecipePaths(
     ...outputSuggestions,
     ...fewInputSuggestions,
     ...fewOutputSuggestions,
+    ...packagingSuggestions,
   ].toSorted(
     (a, b) =>
+      Number(Boolean(a.plan.packagingFallback)) - Number(Boolean(b.plan.packagingFallback)) ||
       b.score - a.score ||
       a.plan.recipes.length - b.plan.recipes.length ||
       a.resource.localeCompare(b.resource) ||

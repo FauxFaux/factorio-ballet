@@ -52,7 +52,10 @@ export function packStaticData(data: StaticData): StaticDataPacked {
           z: resource.stackSize,
           x: resource.complexity,
           v: resource.fuelValue,
-          c: resource.fuelCategory,
+          c:
+            resource.fuelCategories?.length === 1
+              ? resource.fuelCategories[0]
+              : resource.fuelCategories,
           b: resource.burntResult,
         },
       ]),

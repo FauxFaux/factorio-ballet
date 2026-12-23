@@ -10,6 +10,7 @@ import { RecipeSuggestions } from '../src/components/recipe-suggestions/recipe-s
 import { resourceName } from '../src/data/index.ts';
 import { isBarrelling, isUnbarrelling } from '../src/compute/recipes.ts';
 import { DatasetProvider } from '../src/dataset/context.tsx';
+import { nullius } from '../src/dataset/catalogue/nullius.ts';
 import { buildSuggestionPlanIndex } from '../src/dataset/precompute.ts';
 import {
   scoreRecipeSuggestion,
@@ -99,6 +100,22 @@ describe('suggestedResourceChains', () => {
 });
 
 describe('suggestion plan indexes', () => {
+  it('counts boxed production but excludes pure boxing and unboxing', async () => {
+    const { staticData } = await nullius();
+    const index = buildSuggestionPlanIndex(staticData);
+
+    expect(index.producers.get('item:nullius-steel-sheet')).toContain('nullius-steel-sheet');
+    expect(index.producers.get('item:nullius-steel-sheet')).not.toContain(
+      'nullius-unbox-steel-sheet',
+    );
+    expect(index.consumers.get('item:nullius-steel-plate')).not.toContain(
+      'nullius-box-steel-plate',
+    );
+    expect(index.consumers.get('item:nullius-box-steel-plate')).toContain(
+      'nullius-boxed-steel-sheet',
+    );
+  });
+
   it('counts producers from the supplied static data', () => {
     const recipe = defaultDataset.data.recipes['iron-plate'];
     const withProducer = { ...defaultDataset.data, recipes: { only: recipe } };
@@ -420,6 +437,28 @@ describe('scoreRecipeSuggestion', () => {
 });
 
 describe('suggestedRecipePaths', () => {
+  it('recommends boxing for a terraforming drone that requires boxed landfill', async () => {
+    const { staticData } = await nullius();
+    const index = buildSuggestionPlanIndex(staticData);
+    const paths = suggestedRecipePaths(
+      staticData,
+      index,
+      '',
+      newCell('nullius-terraforming-drone-red'),
+    );
+
+    expect(paths).toContainEqual(
+      expect.objectContaining({
+        resource: 'item:nullius-box-land-fill-iron',
+        kind: 'input',
+        plan: expect.objectContaining({
+          recipes: ['nullius-box-land-fill-iron'],
+          packagingFallback: false,
+        }),
+      }),
+    );
+  });
+
   it('gives void suggestions an additional certainty score', () => {
     const paths = suggestedRecipePaths(
       defaultDataset.data,

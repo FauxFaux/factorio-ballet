@@ -18,6 +18,46 @@ const recipe = (ingredients: ResourceId[], products: ResourceId[]): Recipe => ({
 });
 
 describe('resourceChainFinder', () => {
+  it('gives the result limit to production paths before packaging detours', () => {
+    const source = 'item:source';
+    const box = 'item:nullius-box-source';
+    const byproduct = 'item:byproduct';
+    const target = 'item:target';
+    const find = resourceChainFinder({
+      recipes: {
+        'nullius-box-source': { ...recipe([source], [box]), categories: ['packaging'] },
+        'boxed-process': recipe([box], [target]),
+        'first-step': recipe([source], [byproduct]),
+        'second-step': recipe([byproduct], [target]),
+      },
+    });
+
+    expect(find(source, [target], 1).map((plan) => plan.recipes)).toEqual([
+      ['first-step', 'second-step'],
+    ]);
+    expect(find(source, [target], 2)[1]).toMatchObject({
+      recipes: ['nullius-box-source', 'boxed-process'],
+      packagingFallback: true,
+    });
+    expect(find(source, [box], 1)[0]).toMatchObject({ recipes: ['nullius-box-source'] });
+    expect(find(source, [box], 1)[0].packagingFallback).toBeUndefined();
+  });
+
+  it('tries a production path before taking wanted loose material from a box', () => {
+    const box = 'item:nullius-box-target';
+    const intermediate = 'item:intermediate';
+    const target = 'item:target';
+    const find = resourceChainFinder({
+      recipes: {
+        'nullius-unbox-target': { ...recipe([box], [target]), categories: ['packaging'] },
+        process: recipe([box], [intermediate]),
+        finish: recipe([intermediate], [target]),
+      },
+    });
+
+    expect(find(box, [target], 1).map((plan) => plan.recipes)).toEqual([['process', 'finish']]);
+  });
+
   it('excludes the space-age efficiency-module-2 make-and-recycle cycle', async () => {
     const { data } = createDataset('space-age', await spaceAge());
     const recipes = {
@@ -82,6 +122,30 @@ describe('resourceChainFinder', () => {
 });
 
 describe('voidPlans', () => {
+  it('looks for productive sinks before consuming a loose output by boxing it', () => {
+    const source = 'item:source';
+    const box = 'item:nullius-box-source';
+    const first = 'item:first';
+    const second = 'item:second';
+    const data = {
+      recipes: {
+        'nullius-box-source': { ...recipe([source], [box]), categories: ['packaging'] },
+        'void-box': recipe([box], []),
+        'first-step': recipe([source], [first]),
+        'second-step': recipe([first], [second]),
+        finish: recipe([second], []),
+      },
+    };
+
+    expect(voidPlans(source, data, 1)).toEqual([
+      { recipes: ['first-step', 'second-step', 'finish'] },
+    ]);
+    expect(voidPlans(source, data, 2)[1]).toMatchObject({
+      recipes: ['nullius-box-source', 'void-box'],
+      packagingFallback: true,
+    });
+  });
+
   it('indexes resources which can be voided without supplying another input', () => {
     const waste = 'item:waste';
     const assistedWaste = 'item:assisted-waste';

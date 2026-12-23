@@ -399,13 +399,15 @@ arithmetic over this data is `moduleEffects` and `productAmount` in `../../src/c
 ## Notes for reactors and fuel cells
 
 The item fuel fields are also ingested for burner crafting machines. `Resource.fuelValue` is in MJ,
-`fuelCategory` is the raw category id (such as `chemical`), and `burntResult` is an `item:` resource
-id when present. `Machine.burner` holds crafting `energy_usage` in MW, burner `effectivity`, and the
-accepted `fuel_categories` as strings. The game's defaults are 100% effectivity and `["chemical"]`.
-In this pack, nine live crafting machines have burner sources, all at 100% effectivity; 17 live item
-fuels belong to `chemical`. `angels-blast-furnace-3` uses 0.25 MW and `angels-solid-carbon` provides
-3 MJ, so one carbon lasts 12 seconds while crafting before module energy effects. The ingest checks
-every spent result has an item and every burner fuel category has a live item fuel.
+`fuelCategories` is a list of category IDs (such as `chemical`), and `burntResult` is an `item:`
+resource ID when present. Factorio 2.1 exports item `fuel_categories`. Older dumps use
+`fuel_category`. The packed data stores a single category as a string and multiple as an array.
+`Machine.burner` holds crafting `energy_usage` in MW, burner `effectivity`, and the accepted
+`fuel_categories` as strings. The game's defaults are 100% effectivity and `["chemical"]`. In this
+pack, nine live crafting machines have burner sources, all at 100% effectivity; 17 live item fuels
+belong to `chemical`. `angels-blast-furnace-3` uses 0.25 MW and `angels-solid-carbon` provides 3 MJ,
+so one carbon lasts 12 seconds while crafting before module energy effects. The ingest checks every
+spent result has an item and every burner fuel category has a live item fuel.
 
 The module ingest also keeps `effect.consumption` as a fraction. The current throughput calculation
 still uses only speed and productivity; it does not yet add fuel to recipe or cell flows.
@@ -414,7 +416,7 @@ still uses only speed and productivity; it does not yet add fuel to recipe or ce
   `consumption` (`"54MW"` on `nuclear-reactor`), the fraction of that input emitted as heat is
   `energy_source.effectivity` (1 when absent), and `neighbour_bonus` multiplies heat output per
   connected operating neighbour. The accepted item fuels are `energy_source.fuel_categories`,
-  matched against an item's singular `fuel_category`. The burner source defaults to the `chemical`
+  matched against any of an item's fuel categories. The burner source defaults to the `chemical`
   category when its list is absent.
 - **Fuel cells are item prototypes**, and carry `fuel_value` (`"2GJ"` on `uranium-fuel-cell`) and
   `burnt_result` (`depleted-uranium-fuel-cell`). Ten items in the raw dump have a spent result, but
@@ -541,3 +543,11 @@ This export has 561 regular plus 10 synthetic recipes, 36 machines, and 487 reso
 diagnostics: `kr-vehicle-fuel` has no live item fuel; coke liquefaction omits the catalyst share for
 its 25 light oil; 115 recipes/resources have no progression route. These are preserved as exported,
 without dataset-specific corrections.
+
+## Nullius progression
+
+The progression analyser gates uranium ore on Uranium guide drone 1, which places the ore patch
+through a scripted action. It gives uncharged batteries the progression of their charged items by
+modelling vehicle discharge. Neither source adds a factory-planning recipe. Starter repairs with
+`nullius-broken-*` IDs are excluded from ingestion and progression, along with their unreferenced
+broken items.

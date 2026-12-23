@@ -2,7 +2,7 @@ import type { Machine, ResourceId, StaticData } from '../types.ts';
 import type { MachineMatch } from '../data/machines.ts';
 import type { ModuleCategory, ModuleMatch } from '../data/modules.ts';
 import type { BeaconMatch, BeltMatch } from '../data/index.ts';
-import { isBarrelling, isUnbarrelling, isVoid } from '../compute/recipes.ts';
+import { isBarrelling, isUnbarrelling, isVoid, packagingDirection } from '../compute/recipes.ts';
 import { selectPackLandmarks, type Landmark } from '../compute/landmarks.ts';
 import { resourceChainFinder } from '../compute/void-path.ts';
 
@@ -112,6 +112,8 @@ export interface SuggestionPlanIndex {
   resourceChains: ReturnType<typeof resourceChainFinder>;
   producers: ReadonlyMap<ResourceId, readonly string[]>;
   consumers: ReadonlyMap<ResourceId, readonly string[]>;
+  packagingProducers: ReadonlyMap<ResourceId, readonly string[]>;
+  packagingConsumers: ReadonlyMap<ResourceId, readonly string[]>;
   soleProducer: ReadonlyMap<ResourceId, string>;
   soleConsumer: ReadonlyMap<ResourceId, string>;
   freeRecipeByProduct: ReadonlyMap<ResourceId, string>;
@@ -120,16 +122,18 @@ export interface SuggestionPlanIndex {
 /** Build recipe indexes used by recipe suggestions for one dataset. */
 export function buildSuggestionPlanIndex(data: StaticData): SuggestionPlanIndex {
   const indexRecipes = (direction: 'ingredients' | 'products') => {
-    const recipes = new Map<ResourceId, string[]>();
+    const production = new Map<ResourceId, string[]>();
+    const packaging = new Map<ResourceId, string[]>();
     for (const [id, recipe] of Object.entries(data.recipes)) {
       if (isVoid(recipe) || isBarrelling(recipe) || isUnbarrelling(recipe)) continue;
+      const recipes = packagingDirection(id, recipe) ? packaging : production;
       for (const resource of new Set(recipe[direction].map(({ resource }) => resource))) {
         const indexed = recipes.get(resource);
         if (indexed) indexed.push(id);
         else recipes.set(resource, [id]);
       }
     }
-    return recipes;
+    return { production, packaging };
   };
   const uniqueRecipes = (recipesByResource: ReadonlyMap<ResourceId, readonly string[]>) =>
     new Map(
@@ -137,12 +141,14 @@ export function buildSuggestionPlanIndex(data: StaticData): SuggestionPlanIndex 
         recipes.length === 1 ? [[resource, recipes[0]!]] : [],
       ),
     );
-  const producers = indexRecipes('products');
-  const consumers = indexRecipes('ingredients');
+  const { production: producers, packaging: packagingProducers } = indexRecipes('products');
+  const { production: consumers, packaging: packagingConsumers } = indexRecipes('ingredients');
   return {
     resourceChains: resourceChainFinder(data),
     producers,
     consumers,
+    packagingProducers,
+    packagingConsumers,
     soleProducer: uniqueRecipes(producers),
     soleConsumer: uniqueRecipes(consumers),
     freeRecipeByProduct: new Map(

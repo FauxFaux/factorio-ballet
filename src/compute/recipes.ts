@@ -35,6 +35,14 @@ export function isUnbarrelling(recipe: Recipe): boolean {
   );
 }
 
+/** Pure Nullius conversions between a box and its loose contents. */
+export function packagingDirection(id: string, recipe: Recipe): 'box' | 'unbox' | undefined {
+  if (!recipe.categories.includes('packaging')) return undefined;
+  if (id.startsWith('nullius-box-')) return 'box';
+  if (id.startsWith('nullius-unbox-')) return 'unbox';
+  return undefined;
+}
+
 /** Whether this recipe was synthesized from non-recipe game data during ingestion. */
 export function isSynthetic(recipe: Recipe): boolean {
   return recipe.synthetic === true;

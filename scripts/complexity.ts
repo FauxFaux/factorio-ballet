@@ -46,6 +46,7 @@ import { ITEM_KEYS } from './raw-keys.ts';
 import { arr, isProduced, RIngredient, RLocale, RProduct } from './raw-validators.ts';
 import { resolveLocale } from './locale.ts';
 import { syntheticRecipes } from './synthetic.ts';
+import { isNulliusStarterRepair } from './ingest/nullius.ts';
 import { entriesOf, valuesOf } from '../src/ts.ts';
 import type { ResourceId } from '../src/types.ts';
 
@@ -270,7 +271,8 @@ function collectRecipes(raw: RawData): Map<string, Rec> {
     if (
       (r.hidden &&
         !(r as typeof r & { categories?: string[] }).categories?.includes('recycling')) ||
-      r.parameter
+      r.parameter ||
+      isNulliusStarterRepair(id)
     )
       continue;
     out.set(id, {
@@ -324,7 +326,32 @@ function collectRecipes(raw: RawData): Map<string, Rec> {
       });
     }
   }
+  addNulliusProgressionSources(raw, out);
   return out;
+}
+
+/** Scripted ore placement and vehicle battery discharge only affect research progression. */
+function addNulliusProgressionSources(raw: RawData, recipes: Map<string, Rec>) {
+  if (raw.ammo?.['nullius-guide-drone-uranium-1'] && raw.resource?.['uranium-ore']) {
+    recipes.set('progression:nullius-uranium-ore', {
+      free: false,
+      synthetic: true,
+      ingredients: ['item:nullius-guide-drone-uranium-1'],
+      products: ['item:uranium-ore'],
+    });
+  }
+
+  for (const tier of [1, 2, 3]) {
+    const id = `nullius-battery-${tier}`;
+    const discharged = raw.item?.[id]?.burnt_result;
+    if (!discharged) continue;
+    recipes.set(`progression:${id}`, {
+      free: false,
+      synthetic: true,
+      ingredients: [`item:${id}`],
+      products: [`item:${discharged}`],
+    });
+  }
 }
 
 /** recipe id -> the live technologies that unlock it */
