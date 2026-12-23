@@ -36,6 +36,7 @@ export function packStaticData(data: StaticData): StaticDataPacked {
             i: product.ignoredByProductivity,
             f: product.fluidboxIndex,
           })),
+          m: recipe.mainProduct === undefined ? undefined : resourceIndex(recipe.mainProduct),
           d: recipe.duration,
           c: recipe.categories,
           a: recipe.allowProductivity,

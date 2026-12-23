@@ -388,6 +388,7 @@ function handleRecipes(v: RawData['recipe'], locales: Record<string, RLocale>) {
   let skipped = 0;
   let productive = 0;
   let voided = 0;
+  const unresolvedMainProducts: string[] = [];
 
   const recipes: Record<string, Recipe> = Object.fromEntries(
     Object.entries(v)
@@ -418,6 +419,16 @@ function handleRecipes(v: RawData['recipe'], locales: Record<string, RLocale>) {
             return false;
           })
           .map((product) => toProd(product, usesModernProducts));
+        let mainProduct: ResourceId | undefined;
+        if (r.main_product) {
+          const idMatches = new Set(
+            products
+              .map(({ resource }) => resource)
+              .filter((resource) => resource.slice(resource.indexOf(':') + 1) === r.main_product),
+          );
+          if (idMatches.size === 1) [mainProduct] = idMatches;
+          else unresolvedMainProducts.push(`${id}/${r.main_product}`);
+        }
         const duration = r.energy_required ?? 0.5;
         // `crafting` is the game's default for a recipe which names no category.
         // Factorio 2.1 writes the full list in `categories`; earlier dumps use `category`.
@@ -431,7 +442,7 @@ function handleRecipes(v: RawData['recipe'], locales: Record<string, RLocale>) {
         if (allowProductivity) productive++;
         return [
           id,
-          { human, ingredients, products, duration, categories, allowProductivity },
+          { human, ingredients, products, mainProduct, duration, categories, allowProductivity },
         ] as const;
       }),
   );
@@ -446,6 +457,12 @@ function handleRecipes(v: RawData['recipe'], locales: Record<string, RLocale>) {
   );
   if (unnamed.length > 0) {
     console.log(`Unnamed recipes: ${unnamed.length}`, unnamed.slice(0, 20));
+  }
+  if (unresolvedMainProducts.length > 0) {
+    console.log(
+      `Recipes with an unresolved main product: ${unresolvedMainProducts.length}`,
+      unresolvedMainProducts.slice(0, 20),
+    );
   }
   return recipes;
 }

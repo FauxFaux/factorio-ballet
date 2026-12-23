@@ -1,6 +1,6 @@
 import { cellInterface, scopeOf, type Cell, type CellContext } from '../../cell.ts';
 import { packagingDirection } from '../../compute/recipes.ts';
-import { parseSearch } from '../../data/search.ts';
+import { bareName, parseSearch, resolveResources, type SearchScope } from '../../data/search.ts';
 import type { ResourceId, StaticData } from '../../types.ts';
 import type { ResourceChain, VoidPlan } from '../../compute/void-path.ts';
 import type { SuggestionPlanIndex } from '../../dataset/precompute.ts';
@@ -27,6 +27,20 @@ export function usedSearchResources(
     search,
     cell ? scopeOf(cellInterface(data, cell, context)) : undefined,
   ).flatMap((term) => (term.kind === 'uses' ? [...term.resources] : []));
+}
+
+export function producerSearchResources(data: StaticData, search: string, cellScope?: SearchScope) {
+  const terms = parseSearch(data, search, cellScope);
+  if (terms.length === 1 && terms[0].kind === 'text') {
+    const query = terms[0].text;
+    return [...resolveResources(data, query, cellScope)].filter(
+      (id) =>
+        id.toLowerCase() === query ||
+        bareName(id).toLowerCase() === query ||
+        data.resources[id]?.human?.toLowerCase() === query,
+    );
+  }
+  return terms.flatMap((term) => (term.kind === 'makes' ? [...term.resources] : []));
 }
 
 export function suggestedVoidResources(
@@ -71,20 +85,6 @@ function directSuggestion(target: ResourceId, id: string, recipe: StaticData['re
       (resource) => resource !== target && !inputs.includes(resource),
     ),
   };
-}
-
-export function suggestedSoleProducerInputs(
-  data: StaticData,
-  index: SuggestionPlanIndex,
-  cell?: Cell,
-  context?: CellContext,
-): ResourceChain[] {
-  if (!cell) return [];
-  return cellInterface(data, cell, context).inputs.flatMap((target) => {
-    const id = index.soleProducer.get(target);
-    const recipe = id && data.recipes[id];
-    return id && recipe ? [directSuggestion(target, id, recipe)] : [];
-  });
 }
 
 /**
@@ -167,46 +167,32 @@ function withoutTargetInput(suggestion: ResourceChain): ResourceChain {
   };
 }
 
-function suggestedFewRecipeInterfaces(
-  data: StaticData,
-  cell: Cell | undefined,
-  direction: 'inputs' | 'outputs',
-  recipesByResource: ReadonlyMap<ResourceId, readonly string[]>,
-  context?: CellContext,
-): ResourceChain[] {
-  if (!cell) return [];
-  return cellInterface(data, cell, context)[direction].flatMap((target) => {
-    const recipes = recipesByResource.get(target);
-    if (!recipes || recipes.length < 2 || recipes.length > 3) return [];
-    return recipes.flatMap((id) => {
-      const recipe = data.recipes[id];
-      return recipe ? [directSuggestion(target, id, recipe)] : [];
-    });
-  });
-}
-
-export function suggestedFewProducerInputs(
+export function suggestedProducerInputs(
   data: StaticData,
   index: SuggestionPlanIndex,
-  cell?: Cell,
-  context?: CellContext,
+  targets: Iterable<ResourceId>,
 ): ResourceChain[] {
-  return suggestedFewRecipeInterfaces(data, cell, 'inputs', index.producers, context).flatMap(
-    (plan) => [
-      plan,
-      ...plan.inputs.flatMap((input) => {
-        const supply = freeInputPlan(data, index, input);
-        return supply
-          ? [
-              {
-                ...recipePlan(data, plan.target, [...supply.recipes, ...plan.recipes]),
-                synthesisedFreeInputs: 1,
-              },
-            ]
-          : [];
-      }),
-    ],
-  );
+  return [...targets].flatMap((target) => {
+    const producers = index.producers.get(target) ?? [];
+    return producers.flatMap((id) => {
+      const plan = directSuggestion(target, id, data.recipes[id]);
+      if (producers.length === 1) return [plan];
+      return [
+        plan,
+        ...plan.inputs.flatMap((input) => {
+          const supply = freeInputPlan(data, index, input);
+          return supply
+            ? [
+                {
+                  ...recipePlan(data, target, [...supply.recipes, ...plan.recipes]),
+                  synthesisedFreeInputs: 1,
+                },
+              ]
+            : [];
+        }),
+      ];
+    });
+  });
 }
 
 export function suggestedFewConsumerOutputs(
@@ -215,9 +201,12 @@ export function suggestedFewConsumerOutputs(
   cell?: Cell,
   context?: CellContext,
 ): ResourceChain[] {
-  return suggestedFewRecipeInterfaces(data, cell, 'outputs', index.consumers, context).map(
-    withoutTargetInput,
-  );
+  if (!cell) return [];
+  return cellInterface(data, cell, context).outputs.flatMap((target) => {
+    const recipes = index.consumers.get(target);
+    if (!recipes || recipes.length < 2 || recipes.length > 3) return [];
+    return recipes.map((id) => withoutTargetInput(directSuggestion(target, id, data.recipes[id])));
+  });
 }
 
 export function suggestedPackaging(

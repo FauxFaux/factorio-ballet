@@ -69,6 +69,7 @@ export type StaticDataPacked = {
       i: PackedIngredient[];
       io?: number[];
       p: PackedProduct[];
+      m?: number;
       d: number;
       c: string[];
       a?: true;
@@ -222,6 +223,8 @@ export interface Recipe {
   /** Indices into ingredients in crafter inventory order, when different from the raw item order. */
   itemIngredientOrder?: number[];
   products: Product[];
+  /** The main product explicitly selected by the game's recipe prototype. */
+  mainProduct?: ResourceId;
   duration: number;
 
   /**

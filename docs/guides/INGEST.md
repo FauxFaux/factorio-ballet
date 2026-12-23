@@ -527,6 +527,9 @@ The ingester checks that the runtime item list matches the raw recipe's item ing
 slot order for recipes that differ. Existing datasets without a runtime export use their raw item
 order for blueprint requests.
 
+Recipe `main_product` is stored when it identifies a retained result. Producer suggestions use it as
+a ranking signal. A recipe with several products can leave this field unset.
+
 ## Krastorio 2 (`k2`)
 
 The `k2` dataset was exported from `~/ins/factorio/2.1.24` with Krastorio2 2.1.4. The other enabled

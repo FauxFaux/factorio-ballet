@@ -19,11 +19,10 @@ import {
 } from '../src/components/recipe-suggestions/suggestions.ts';
 import {
   producerCount,
-  suggestedFewProducerInputs,
   suggestedFreeInputs,
+  suggestedProducerInputs,
   suggestedResourceChains,
   suggestedSoleConsumerOutputs,
-  suggestedSoleProducerInputs,
   suggestedVoidResources,
 } from '../src/components/recipe-suggestions/suggestion-plans.ts';
 import { defaultDataset } from './with-bobang.ts';
@@ -132,12 +131,10 @@ describe('suggestion plan indexes', () => {
 
 describe('single-recipe interface suggestions', () => {
   it('suggests the sole recipe which can make a required input', () => {
-    const suggestions = suggestedSoleProducerInputs(
+    const suggestions = suggestedProducerInputs(
       defaultDataset.data,
       defaultDataset.suggestionPlans,
-      {
-        entries: [{ recipe: 'speed-module-3' }],
-      },
+      cellInterface(defaultDataset.data, newCell('speed-module-3')).inputs,
     );
 
     expect(suggestions).toContainEqual(
@@ -150,12 +147,10 @@ describe('single-recipe interface suggestions', () => {
 
   it('does not count fluid unbarrelling as a competing producer', () => {
     const nitrogen = 'fluid:angels-gas-nitrogen' as const;
-    const suggestions = suggestedSoleProducerInputs(
+    const suggestions = suggestedProducerInputs(
       defaultDataset.data,
       defaultDataset.suggestionPlans,
-      {
-        entries: [{ recipe: 'bob-silicon-nitride' }],
-      },
+      cellInterface(defaultDataset.data, newCell('bob-silicon-nitride')).inputs,
     );
 
     expect(
@@ -253,20 +248,14 @@ describe('free input suggestions', () => {
 
 describe('few-recipe interface suggestions', () => {
   it('suggests each producer for inputs with two or three possible recipes', () => {
-    const copperCable = suggestedFewProducerInputs(
+    const copperCable = suggestedProducerInputs(
       defaultDataset.data,
       defaultDataset.suggestionPlans,
-      {
-        entries: [{ recipe: 'small-electric-pole' }],
-      },
+      ['item:copper-cable'],
     );
-    const ironPlate = suggestedFewProducerInputs(
-      defaultDataset.data,
-      defaultDataset.suggestionPlans,
-      {
-        entries: [{ recipe: 'gun-turret' }],
-      },
-    );
+    const ironPlate = suggestedProducerInputs(defaultDataset.data, defaultDataset.suggestionPlans, [
+      'item:iron-plate',
+    ]);
 
     expect(copperCable).toEqual(
       expect.arrayContaining([
@@ -437,6 +426,61 @@ describe('scoreRecipeSuggestion', () => {
 });
 
 describe('suggestedRecipePaths', () => {
+  it('favors the declared main product while keeping byproduct routes available', async () => {
+    const { staticData } = await nullius();
+    const index = buildSuggestionPlanIndex(staticData);
+    const paths = suggestedRecipePaths(
+      staticData,
+      index,
+      'sand',
+      undefined,
+      undefined,
+      undefined,
+      0.06,
+    );
+
+    expect(staticData.recipes['nullius-sand'].mainProduct).toBe('item:nullius-sand');
+    expect(staticData.recipes['nullius-sandstone-block'].mainProduct).toBe('item:stone-brick');
+    const sand = paths.find(({ plan }) => plan.recipes.at(-1) === 'nullius-sand');
+    const bricks = paths.find(({ plan }) => plan.recipes.at(-1) === 'nullius-sandstone-block');
+    expect(sand?.scoreFactors.mainProduct).toBe(suggestionScoreWeights.mainProduct);
+    expect(bricks?.scoreFactors.mainProduct).toBe(0);
+    expect(sand!.score).toBeGreaterThan(bricks!.score);
+  });
+
+  it('scores Nullius sand and ethylene producers even when there are more than three', async () => {
+    const { staticData } = await nullius();
+    const index = buildSuggestionPlanIndex(staticData);
+    const sand = suggestedRecipePaths(
+      staticData,
+      index,
+      'sand',
+      undefined,
+      undefined,
+      undefined,
+      0.04,
+    );
+    const ethylene = suggestedRecipePaths(
+      staticData,
+      index,
+      'makes:fluid:nullius-ethylene',
+      undefined,
+      undefined,
+      undefined,
+      0.07,
+    );
+
+    expect(sand.filter((path) => path.kind === 'input').length).toBeGreaterThan(3);
+    expect(sand[0]?.plan.recipes.at(-1)).toBe('nullius-sand');
+    expect(ethylene.filter((path) => path.kind === 'input').length).toBeGreaterThan(3);
+    expect(ethylene[0]?.plan.recipes.at(-1)).toBe('nullius-ethylene');
+    const lateEthylene = ethylene.find(
+      ({ plan }) => plan.recipes.at(-1) === 'nullius-carbon-monoxide-to-alkenes',
+    );
+    expect(lateEthylene).toBeDefined();
+    expect(ethylene[0].scoreFactors.progress).toBeGreaterThan(lateEthylene!.scoreFactors.progress);
+  });
+
   it('recommends boxing for a terraforming drone that requires boxed landfill', async () => {
     const { staticData } = await nullius();
     const index = buildSuggestionPlanIndex(staticData);

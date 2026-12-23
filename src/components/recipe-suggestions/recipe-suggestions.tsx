@@ -43,6 +43,7 @@ export function RecipeSuggestions({
       cell,
       resource,
       chosen ? { ds, progress, chosen } : undefined,
+      progress,
     ).filter((suggestion) => {
       if (suggestion.kind === 'input') return !imports.has(suggestion.resource);
       return !exports.has(suggestion.resource);
@@ -53,7 +54,8 @@ export function RecipeSuggestions({
       <h2>Top recipe paths</h2>
       {suggestions.length === 0 ? (
         <p class="recipe-suggestions-hint">
-          Search for recipes using a resource to find ways to void it or feed a cell input.
+          Search for a resource to find ways to make it, or use a uses: search to find ways to
+          consume it.
         </p>
       ) : (
         suggestions.map(({ resource, kind, plan, score, scoreFactors }) => {
@@ -144,7 +146,17 @@ export function RecipeSuggestions({
                     Inputs ({formatScoreFactor(scoreFactors.inputs)}) + outputs (
                     {formatScoreFactor(scoreFactors.outputs)}) + buildings (
                     {formatScoreFactor(scoreFactors.buildings)}) + certainty (
-                    {formatScoreFactor(scoreFactors.certainty)}) = {formatScoreFactor(score)}
+                    {formatScoreFactor(scoreFactors.certainty)})
+                    {scoreFactors.progress !== 0 && (
+                      <Fragment> + progress ({formatScoreFactor(scoreFactors.progress)})</Fragment>
+                    )}
+                    {scoreFactors.mainProduct !== 0 && (
+                      <Fragment>
+                        {' '}
+                        + main product ({formatScoreFactor(scoreFactors.mainProduct)})
+                      </Fragment>
+                    )}{' '}
+                    = {formatScoreFactor(score)}
                   </p>
                   <ol
                     class="recipe-suggestions-steps"

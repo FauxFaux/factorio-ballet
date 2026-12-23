@@ -47,6 +47,7 @@ export function decodeStaticData(data: StaticDataPacked): StaticData {
             ignoredByProductivity: product.i,
             fluidboxIndex: product.f,
           })),
+          ...(recipe.m !== undefined && { mainProduct: resourceId(recipe.m) }),
           duration: recipe.d,
           categories: recipe.c,
           allowProductivity: recipe.a,
