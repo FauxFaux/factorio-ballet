@@ -137,8 +137,8 @@ describe('packCells', () => {
     expect(unpackCells(envelope.packed.cl, ids)).toEqual(cells);
   });
 
-  it('round-trips the Bob layout type', () => {
-    const cells: Cell[] = [{ entries: [{ recipe: 'copper-cable' }], layout: { type: 'bobs' } }];
+  it.each(['bobs', 'bus'] as const)('round-trips the %s layout type', (type) => {
+    const cells: Cell[] = [{ entries: [{ recipe: 'copper-cable' }], layout: { type } }];
     const envelope = parseEnvelope(
       '#' + packEnvelope({ v: 1, cs: '', gp: 0, ci: 0, mo: {}, cl: packCells(cells, ids) }),
     );

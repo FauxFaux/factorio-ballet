@@ -63,6 +63,31 @@ describe('CellList', () => {
     expect(onCell.mock.lastCall![0].layout).toBeUndefined();
   });
 
+  it('shows bus unit recipes in cell order with rounded assembler counts', async () => {
+    const user = userEvent.setup();
+    const onCell = vi.fn();
+    render(
+      <CellListExample
+        cell={{
+          entries: [
+            { recipe: 'copper-cable', count: 2.1 },
+            { recipe: 'iron-plate', count: 4.2 },
+          ],
+        }}
+        onCell={onCell}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: '+ bus unit' }));
+    const bus = screen.getByRole('region', { name: 'Bus unit' });
+    expect(Array.from(bus.querySelectorAll('li'), (item) => item.textContent)).toEqual([
+      'Copper wire × 3',
+      'Iron plate × 5',
+    ]);
+    expect(onCell.mock.lastCall![0].layout).toEqual({ type: 'bus' });
+    await user.click(screen.getByRole('button', { name: 'remove bus unit' }));
+    expect(screen.queryByRole('region', { name: 'Bus unit' })).toBeNull();
+  });
+
   it('can switch from a Bob layout back to a rail layout', async () => {
     const user = userEvent.setup();
     render(<CellListExample cell={{ entries: [], layout: { type: 'bobs' } }} />);

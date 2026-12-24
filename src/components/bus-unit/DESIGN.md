@@ -1,0 +1,184 @@
+# Bus unit
+
+A bus unit takes its inputs at the west edge, processes them through a sequence of machines towards
+the east, and returns the cell's outputs to the west. Most belts run east. A layout plan describes
+how machines tap into the bus, put their products onto it, terminate or reuse tracks, and connect to
+westbound output belts. We want to exploit a cell's machine ratios to find a small set of promising
+west-to-east machine orders, then try layout plans against them. We can extend the available plans
+as we encounter new arrangements of machines, belts and inserters.
+
+## Worked example
+
+[`cell.json`](../../../cell.json) is a solved Space Age cell with five copper-cable machines (`W`),
+two electronic-circuit machines (`G`), and twelve advanced-circuit machines (`A`). The recipes come
+from the [Space Age recipe dataset](../../assets/dataset/space-age/recipes.json). Machine and belt
+properties come from [the corresponding static dataset](../../assets/dataset/space-age/static.json).
+The exported rates imply a crafting speed of 0.75 (assembling machine 2), with no productivity
+bonus.
+
+| Machine | Recipe per craft                                                             | Craft time | Count | Input /s per machine                  | Output /s per machine |
+| ------- | ---------------------------------------------------------------------------- | ---------: | ----: | ------------------------------------- | --------------------- |
+| W       | 1 copper plate → 2 copper cable                                              |      0.5 s |     5 | 1.5 plate                             | 3 cable               |
+| G       | 1 iron plate + 3 copper cable → 1 electronic circuit                         |      0.5 s |     2 | 1.5 iron + 4.5 cable                  | 1.5 green circuits    |
+| A       | 2 electronic circuits + 2 plastic bars + 4 copper cable → 1 advanced circuit |        6 s |    12 | 0.25 green + 0.25 plastic + 0.5 cable | 0.125 red circuits    |
+
+The west interface supplies 7.5 copper plates/s, 3 iron plates/s and 3 plastic bars/s, and receives
+1.5 advanced circuits/s. The five cable machines produce 15 cable/s, of which 9 goes into electronic
+circuits and 6 into advanced circuits. The two electronic-circuit machines produce 3 circuits/s, all
+consumed by the advanced-circuit machines.
+
+For the examples below, choose a basic `transport-belt` with capacity 15 items/s across both lanes.
+The same dataset defines fast, express and turbo belts at 30, 45 and 60 items/s respectively.
+
+### Grouped production at the baseline speed
+
+```text
+west → W W W W W | G G | A A A A A A A A A A A A → east
+```
+
+The copper-plate track can end after the last `W`. A cable belt carries 15/s at that point, falling
+to 6/s after the last `G`. The iron-plate track ends at the last `G`, and the new electronic-circuit
+track carries 3/s into the `A` group. Plastic is brought from the west to the `A` machines. The
+westbound advanced-circuit belt collects the output along the final group and returns it to the
+interface. Tracks belonging to different materials may reuse the same physical space at successive
+positions if the layout plan supports the transition.
+
+### Double the speed, keep the machine counts
+
+Doubling every machine's effective speed preserves the 5:2:12 ratio and doubles the throughput. The
+grouped order now requires a 30 cable/s crossing between `W` and `G`, or two basic belts. It is
+possible to keep the cable on a single belt by bringing production and consumption together.
+
+```text
+west → W W G W G W W | A A A A A A A A A A A A → east
+```
+
+Each `W` adds 6 cable/s, each `G` takes 9/s, and each `A` takes 1/s. The eastbound cable rates after
+the first seven machines are 6, 12, 3, 9, 0, 6 and 12/s. The advanced-circuit group consumes the
+remaining 12/s. Electronic circuits peak at 6/s, so the whole `G` group can still precede the `A`
+group. The trade-off is that the copper-plate track has to extend further east and the layout needs
+more changes of machine type.
+
+### Interleave the final consumer as well
+
+At six times baseline speed, the two `G` machines together produce 18 electronic circuits/s. If we
+want to use a single basic belt for electronic circuits, we can consume one `G` machine's 9
+circuits/s in six `A` machines before producing the second batch.
+
+```text
+west → W W G W A A A A A A | W G W A A A A A A → east
+```
+
+The electronic-circuit flow peaks at 9/s. Cable now peaks at 36/s (three basic belts in this
+whole-machine ordering), compared with 90/s (six belts) for grouped production. At this speed a
+single `W` produces 18 cable/s and a single `G` consumes 27/s, so multiple cable tracks or a layout
+plan supporting local transfer are needed. In each case these calculations describe throughputs.
+Actual belt access, lane assignment and inserter feasibility still need to be established.
+
+## Inputs to the search
+
+Use the solved cell's entry identities, machine counts and per-machine material rates from
+[`Solution`](../../solve/index.ts). The gross `inputRates` and `outputRates` retain the local
+insertion workload, while `rates` supplies the net change in throughflow. These already account for
+machine selection, speed, productivity and fuel. Use the selected belt's actual capacity. An entry
+represents a machine configuration, so two entries for the same recipe with different loadouts may
+have different rates and should remain distinct.
+
+The JSON export is an example of the input data, generated by
+[`cellSolutionJson`](../cell/as-json.tsx). Its `rate` values are totals for a recipe row; divide by
+its solved count to obtain per-machine rates. Its `ratio` is the total count of connected machines
+per machine of the row, from [`recipeConnections`](../cell/connection-calc.ts). For example, the
+cable input of `G` has ratio 5/2 because all five `W` machines are connected through cable. Only
+three of those five machines' worth of cable is consumed by the two `G` machines. For a particular
+material, the useful production ratio is the consumer's demand per machine divided by the producer's
+supply per machine. This gives 3:2 for `W:G` on cable, 1:6 for `G:A` on electronic circuits and 1:6
+for `W:A` on cable. For resources with several producers or consumers, use the material balance
+across all of them. The exported `layoutOptions` describe existing kernel sizes and column
+capacities. Bus-unit plans will have their own geometry and insertion constraints.
+
+Initially assume a complete solution with positive integral counts (allowing for floating-point
+noise), an acyclic recipe dependency graph, item-only recipes and only forward transport for
+internal resources. Fractional counts need an explicit utilization or rescaling policy before
+ordering physical machines. Cyclic recipes, returned catalysts and internal westbound transport need
+extensions to the flow model.
+
+## Searching machine orders
+
+### Search prefixes by machine counts
+
+Identical machines within an entry are interchangeable. A prefix of the order can be represented by
+a vector `p` giving how many machines of each entry have been placed. For example, `(2, 1, 0)` means
+two cable machines and one electronic-circuit machine have been placed. There are 1,058,148 distinct
+complete permutations of the example's nineteen machines, but only
+`(5 + 1) × (2 + 1) × (12 + 1) = 234` count vectors. The placed count grows by one at each step,
+forming a directed acyclic graph of search states.
+
+At each boundary between machines, conservation determines the required eastbound throughput of an
+internal material or an external input, independent of how the prefix was reached.
+
+```text
+F(material, p) = external input rate(material)
+                 + sum(p[i] × net rate(i, material))
+```
+
+External outputs have a separate westbound return flow. For a pure terminal product the flow at a
+cut is the sum of production by machines still to the east, decreasing to zero at the far end. For
+an initial implementation, restrict exports to terminal products. Surplus intermediates would
+require a decision about where to remove their westbound share.
+
+An entry can be the next machine if it has remaining count and all its input rates are available
+from the current eastbound flow. For the first acyclic scope, this is equivalent to keeping the new
+internal and input balances nonnegative. For each material compute the cut's required full belt
+count as `ceil(F / beltCapacity)`, ignoring floating-point noise. Sum across materials for a model
+with dedicated belts, and include the separate return flow. This is a throughput estimate under the
+dedicated-belt assumption. Mixed half-belts, local direct insertion, turnarounds and inserter access
+can change the physical width. A cut between machines can reuse a track only if the plan permits it.
+
+### Produce a small set of candidates
+
+1. Start with grouped topological orders. Keep all the machines for an entry together, placing each
+   entry after its producers. For branches, prefer orders which finish a material's last use early.
+   These candidates can retire entire input tracks and have few layout transitions.
+2. Search the count-vector graph with machine-by-machine transitions. Prioritize moves which consume
+   accumulating intermediates, produce just enough to enable a downstream machine, or finish using a
+   supplied material. In effect the production ratios determine the natural batch sizes, such as two
+   `W` to enable the first `G` in the example. No explicit enumeration of all shuffles is required.
+3. Try different transport objectives or budgets. For a plan with a fixed cable capacity, reject
+   states exceeding that capacity. Otherwise minimize peak simultaneous belt demand, then total belt
+   crossings (the sum of demand at each cut, a proxy for belt length). Also try minimizing peak
+   demand for individual high-volume intermediates and penalizing machine-type changes. Keep several
+   distinct high-ranking paths per state, including the last machine type when scoring changes.
+   Different objectives may favor grouped production, partial interleaving, or fine-grained ratio
+   groups.
+
+The small example is suitable for exact dynamic programming, reconstructing the best order for an
+additive cut cost or a fixed peak-width budget from predecessor pointers. To optimize peak and then
+cumulative cost, first determine a minimum feasible peak and then minimize cumulative cost under
+that peak, or retain nondominated cost pairs. The product of the entry counts plus one can still
+grow quickly for larger cells. Use a bounded beam search, retaining a configurable number of
+promising prefixes at each placed-machine depth, when enumerating the graph is too expensive.
+Deduplicate equivalent candidates and use stable ordering for reproducible results.
+
+Ratios also suggest useful repeated blocks when the whole count vector has a common divisor. For
+example, a 10:4:24 cell can be searched as two 5:2:12 blocks as an additional candidate. The
+external input and output tracks still carry the full cell's remaining or accumulated rates, so
+repetition needs to be evaluated in the context of the whole bus. The individual dependency ratios
+may suggest smaller local blocks even when the full count vector has no common divisor.
+
+### Try the layout plans
+
+Pass the ordered entries and the material rates at every cut to the layout engine. A plan can
+allocate continuous lanes, reuse tracks whose materials are finished, and choose inserters and
+machine orientations. It may also consume a consecutive group of machines as one locally routed
+pattern, allowing direct insertion between ratio-matched machines. Check gross ingredient and
+product rates against the plan's actual inserter and belt-lane capacities, as well as geometry and
+transport connectivity. A prefix's rate vector alone cannot describe its physical track order or
+access, so retaining more than one order for the same count vector matters when trying plans.
+Pruning on a transport budget is sound only for plans that enforce that budget and the assumed
+routing model. A failed candidate should lead to the next order or plan; exhausting a bounded search
+does not prove that the cell has no valid layout.
+
+For a first implementation, generate the grouped order, the lowest-cost orders under a few
+throughput budgets and the best orders with a machine-change penalty. Compare them using the example
+at baseline, double and sixfold speed. This exercises the transition from grouping to interleaving
+without requiring a general-purpose geometric router.

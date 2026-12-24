@@ -31,6 +31,7 @@ import { CellRow } from './row.tsx';
 import { CellSide } from './side.tsx';
 import { CellDesign } from '../design/cell-design.tsx';
 import { CellLayoutSurface } from '../layout/layout.tsx';
+import { BusUnit } from '../bus-unit/bus-unit.tsx';
 import { BobsLayoutSurface } from '../layout/bobs-layout.tsx';
 import { CellAsJson } from './as-json.tsx';
 import { SplitProposals } from './split-proposals.tsx';
@@ -79,7 +80,7 @@ export function CellBox({
   const layouts = useCellLayouts(ds, cell.entries, solution, chosen.belt, progress);
   const placementPlan = useCellPlacementPlan(
     layouts,
-    Boolean(cell.layout),
+    Boolean(cell.layout && cell.layout.type !== 'bus'),
     chosen.belt.itemsPerSecond,
     { inputs: iface.inputs, outputs: iface.outputs },
   );
@@ -207,6 +208,19 @@ export function CellBox({
           }
         >
           {cell.layout?.type === 'bobs' ? 'remove bob layout' : '+ bob layout'}
+        </button>
+        <button
+          type="button"
+          class="cell-btn"
+          onClick={() =>
+            setCell(
+              cell.layout?.type === 'bus'
+                ? (previous) => ({ ...previous, layout: undefined })
+                : (previous) => withLayout(previous, 'bus'),
+            )
+          }
+        >
+          {cell.layout?.type === 'bus' ? 'remove bus unit' : '+ bus unit'}
         </button>
         <CellAsJson cell={cell} iface={iface} solution={solution} layouts={layouts} />
         <button
@@ -401,7 +415,9 @@ export function CellBox({
           }
         />
       ) : null}
-      {cell.layout?.type === 'bobs' ? (
+      {cell.layout?.type === 'bus' ? (
+        <BusUnit entries={cell.entries} counts={solution.counts} />
+      ) : cell.layout?.type === 'bobs' ? (
         <BobsLayoutSurface
           cell={cell}
           solution={solution}
