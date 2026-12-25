@@ -30,6 +30,7 @@ const reachableLanes = 4;
 // position or using a long inserter. Use these weights in both placement and ranking.
 const costWeights = {
   beltSpan: 1.6,
+  laneStart: 0.8,
   insertion: 0.2,
   longTap: 0.4,
   nearDrop: 0.7,
@@ -75,6 +76,7 @@ export interface BusStep extends Position {
 export interface BusEstimate extends Costs {
   speed: number;
   cost: number;
+  laneStarts: number;
   splitFluids: number;
   steps: BusStep[];
   transfers: DirectTransfer[];
@@ -103,6 +105,7 @@ export function estimateBus(
   const result: BusEstimate = {
     speed,
     cost: 0,
+    laneStarts: 0,
     splitFluids: splitFluidCount(placement.machines),
     steps: [],
     transfers: keepSteps ? placement.transfers.map((t) => ({ ...t, rate: t.rate * speed })) : [],
@@ -184,6 +187,11 @@ export function estimateBus(
     result.lanes = Math.max(result.lanes, banks.lanes);
     result.northWidth = Math.max(result.northWidth, banks.northWidth);
     result.southWidth = Math.max(result.southWidth, banks.southWidth);
+    // Each new material lane needs its own loading and termination, even when
+    // it occupies a slot freed by a different material at the preceding machine.
+    result.laneStarts += tracks.filter(
+      (lane) => lane.before <= epsilon && lane.after > epsilon,
+    ).length;
     insertions += banks.taps + (step.fluidTaps?.length ?? 0);
     result.long += banks.long;
     result.nearDrops += banks.nearDrops;
@@ -211,6 +219,7 @@ export function estimateBus(
     3 * result.lanes +
     costWeights.splitFluid * result.splitFluids +
     (costWeights.beltSpan * lengthCost +
+      costWeights.laneStart * result.laneStarts +
       costWeights.insertion * insertions +
       costWeights.longTap * result.long +
       costWeights.nearDrop * result.nearDrops +

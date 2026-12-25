@@ -293,17 +293,22 @@ adjusted lane positions.
 
 The heuristic score at each speed combines three times the peak number of material lanes with
 average per-machine complexity. Lane placement charges 1.6 per belt position. Final ranking weights
-that charge by the length in machine widths along each bank. Each belt tap or direct transfer costs
-0.2, so replacing two belt taps with one direct transfer saves one inserter. Additional charges are
-0.4 per long tap, 0.7 per near drop, 4 per rearrangement station, 2 per moved lane and 12 per
-crossing. These are relative complexity weights. The depicted rearrangement space is one machine
-width. Carrying an extra belt and using a long inserter is therefore much cheaper than crossing
-another track. Access-budget violations cost 100 each and take priority when choosing a local lane
-placement. The overall order score combines the baseline and mean cost at 1×, 1.5×, 2×, 3× and 6×,
-with a preference for fewer machine runs and repeated whole-cell blocks. The diagram lets the user
-inspect the lane layout at each multiplier with fresh lane allocations for the same placement. The
-model estimates transport and access complexity. Physical inserter throughput, exact belt geometry
-and underground routing remain outside the sketch.
+that charge by the length in machine widths along each bank. Starting an eastbound material lane
+also costs 0.8 (half the charge for a machine width of belt). This accounts for the setup of a
+material's belt run, including where it occupies a previously retired material's slot. Continuing
+the same material lane through multiple machines incurs this charge only once. For example, a
+Nullius iron sheet assembler feeding an adjacent belt assembler can avoid starting a sheet lane even
+when the preceding motor assembler frees a plastic lane for reuse. Each belt tap or direct transfer
+costs 0.2, so replacing two belt taps with one direct transfer saves one inserter. Additional
+charges are 0.4 per long tap, 0.7 per near drop, 4 per rearrangement station, 2 per moved lane and
+12 per crossing. These are relative complexity weights. The depicted rearrangement space is one
+machine width. Carrying an extra belt and using a long inserter is therefore much cheaper than
+crossing another track. Access-budget violations cost 100 each and take priority when choosing a
+local lane placement. The overall order score combines the baseline and mean cost at 1×, 1.5×, 2×,
+3× and 6×, with a preference for fewer machine runs and repeated whole-cell blocks. The diagram lets
+the user inspect the lane layout at each multiplier with fresh lane allocations for the same
+placement. The model estimates transport and access complexity. Physical inserter throughput, exact
+belt geometry and underground routing remain outside the sketch.
 
 ## Fluid connections
 
@@ -335,7 +340,8 @@ in placement order has a top-left tile coordinate (`x` east, `y` south) relative
 machine. A stacked step's `side` names the bank it can reach. Each direct transfer identifies its
 `from` and `to` step indices, material, rate at that speed and tile offset along the source face,
 zero-based from the west or north. A westward transfer has a larger `from` index than `to`.
-Per-recipe base rates remain gross so the original problem can be reconstructed.
+Per-recipe base rates remain gross so the original problem can be reconstructed. The `laneStarts`
+estimate counts eastbound material lanes that start at a machine, including those that reuse a slot.
 
 Fluid-using steps include the machine `direction` and `fluidTaps`, with the material, flow, face,
 zero-based tile offset, fluid-box index and rate at the selected speed. Their item lane taps include

@@ -137,13 +137,13 @@ describe('direct insertion', () => {
       })),
     );
     expect(plan.steps.map((step) => step.x)).toEqual([0, 4, 7, 11, 14, 18]);
-    // At 1× a different order with only the first handoff is cheaper.
+    // At 1× a different order can achieve the same cost with three handoffs.
     const compact = designs.find((d) => d.label === 'Compact at current speed')!;
     expect(compact.order.slice(0, 2)).toEqual([1, 0]);
-    expect(compact.placement.transfers.map((t) => t.from)).toEqual([0]);
+    expect(compact.placement.transfers.map((t) => t.from)).toEqual([0, 2, 5]);
     expect(compact.repeats).toBe(1);
-    expect(compact.estimates[0].width).toBe(19);
-    expect(compact.estimates[0].cost).toBeLessThan(plan.cost);
+    expect(compact.estimates[0].width).toBe(21);
+    expect(compact.estimates[0].cost).toBeCloseTo(plan.cost);
     expect(compact.score).toBeGreaterThan(best.score);
 
     for (const speed of busSpeeds) {
@@ -163,6 +163,102 @@ describe('direct insertion', () => {
         iron -= (step.row ? 4 : 2) * speed;
         if (!step.row) belts -= 4 * speed;
       }
+    }
+  });
+
+  it('prefers direct insertion of iron sheets to starting a lane in the freed plastic slot', () => {
+    // The Nullius belt cell from the shared bus plan, before utilization is applied.
+    const { problem, designs } = search([
+      {
+        count: 1,
+        rates: new Map([
+          ['item:nullius-motor-1', -0.1],
+          ['item:nullius-iron-gear', -0.2],
+          ['item:nullius-iron-sheet', -0.2],
+          ['item:nullius-iron-rod', -0.2],
+          ['item:transport-belt', 1.5],
+        ]),
+      },
+      {
+        rates: new Map([
+          ['item:nullius-iron-plate', -0.25],
+          ['item:nullius-iron-rod', -0.125],
+          ['item:nullius-iron-gear', 0.25],
+        ]),
+      },
+      {
+        rates: new Map([
+          ['item:nullius-iron-plate', -1],
+          ['item:nullius-iron-sheet', 1.2],
+        ]),
+      },
+      {
+        rates: new Map([
+          ['item:nullius-iron-ingot', -4 / 3],
+          ['item:nullius-iron-plate', 1],
+        ]),
+      },
+      {
+        rates: new Map([
+          ['item:nullius-iron-ingot', -1],
+          ['item:nullius-iron-rod', 1.25],
+        ]),
+      },
+      {
+        rates: new Map([
+          ['item:nullius-iron-wire', -0.125],
+          ['item:nullius-iron-plate', -0.0625],
+          ['item:nullius-plastic', -0.0625],
+          ['item:nullius-iron-rod', -0.0625],
+          ['item:nullius-motor-1', 0.0625],
+        ]),
+      },
+      {
+        rates: new Map([
+          ['item:nullius-iron-rod', -0.75],
+          ['item:nullius-iron-wire', 1],
+        ]),
+      },
+    ]);
+    const order = [4, 3, 5, 6, 5, 2, 0, 1];
+    const belted = placeMachines(problem, order, 'adjacent', [false, true, true, false, true]);
+    const direct = placeMachines(problem, order, 'adjacent', [false, true, true, true, true]);
+    const sheet = { from: 5, to: 6, material: 'item:nullius-iron-sheet', rate: 0.2 };
+    expect(direct.transfers).toContainEqual(expect.objectContaining(sheet));
+    expect(designs[0].order).toEqual(order);
+    expect(designs[0].placement.transfers).toContainEqual(expect.objectContaining(sheet));
+
+    const baseline = estimateBus(problem, belted, 1, true);
+    const plastic = baseline.steps[4].south.find(
+      (lane) => lane.material === 'item:nullius-plastic',
+    );
+    expect(plastic).toMatchObject({ after: 0 });
+    expect(baseline.steps[5].south).toContainEqual(
+      expect.objectContaining({
+        material: sheet.material,
+        slot: plastic!.slot,
+        before: 0,
+        after: 0.2,
+      }),
+    );
+    for (const speed of busSpeeds) {
+      const beltPlan = estimateBus(problem, belted, speed);
+      const directPlan = estimateBus(problem, direct, speed, true);
+      expect(beltPlan.laneStarts).toBe(4);
+      expect(directPlan).toMatchObject({
+        laneStarts: 3,
+        lanes: beltPlan.lanes,
+        northWidth: beltPlan.northWidth,
+        southWidth: beltPlan.southWidth,
+        width: beltPlan.width + 1,
+        outside: 0,
+      });
+      expect(directPlan.cost).toBeLessThan(beltPlan.cost);
+      expect(
+        directPlan.steps
+          .flatMap((step) => [...step.north, ...step.south])
+          .some((lane) => lane.material === sheet.material),
+      ).toBe(false);
     }
   });
 
