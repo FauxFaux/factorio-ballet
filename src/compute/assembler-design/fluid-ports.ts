@@ -127,12 +127,15 @@ export function trunkFacesOnlyFluidInputs(
   );
 }
 
-function rotateDirection(direction: DesignDirection, rotation: DesignDirection): DesignDirection {
+export function rotateDirection(
+  direction: DesignDirection,
+  rotation: DesignDirection,
+): DesignDirection {
   const directions: DesignDirection[] = ['north', 'east', 'south', 'west'];
   return directions[(directions.indexOf(direction) + directions.indexOf(rotation)) % 4];
 }
 
-function rotatePosition(
+export function rotatePosition(
   position: { x: number; y: number },
   rotation: DesignDirection,
 ): { x: number; y: number } {

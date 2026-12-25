@@ -1,4 +1,5 @@
-import type { ResourceId } from '../../types.ts';
+import { isItem, type ResourceId } from '../../types.ts';
+import { splitFluidCount } from './fluids.ts';
 import {
   placeMachines,
   type BusPlacement,
@@ -35,6 +36,7 @@ const costWeights = {
   rearrangement: 4,
   laneMove: 2,
   crossing: 12,
+  splitFluid: 12,
   outside: 100,
 };
 
@@ -42,6 +44,8 @@ export interface BusLane extends LaneRates {
   side: Side;
   slot: number;
   previous?: number;
+  /** Assigned face tile for a tap on a fluid-using machine. */
+  offset?: number;
 }
 
 interface Costs {
@@ -71,6 +75,7 @@ export interface BusStep extends Position {
 export interface BusEstimate extends Costs {
   speed: number;
   cost: number;
+  splitFluids: number;
   steps: BusStep[];
   transfers: DirectTransfer[];
   width: number;
@@ -89,11 +94,16 @@ export function estimateBus(
   const placement = Array.isArray(layout) ? placeMachines(problem, layout, 'belt') : layout;
   if (!placement.feasible) throw new RangeError('A bus input needs a producer further east.');
   const { order } = placement;
-  const forward = new Map([...problem.supply].map(([id, rate]) => [id, rate * speed]));
-  const returns = new Map([...problem.returns].map(([id, rate]) => [id, rate * speed]));
+  const forward = new Map(
+    [...problem.supply].filter(([id]) => isItem(id)).map(([id, rate]) => [id, rate * speed]),
+  );
+  const returns = new Map(
+    [...problem.returns].filter(([id]) => isItem(id)).map(([id, rate]) => [id, rate * speed]),
+  );
   const result: BusEstimate = {
     speed,
     cost: 0,
+    splitFluids: splitFluidCount(placement.machines),
     steps: [],
     transfers: keepSteps ? placement.transfers.map((t) => ({ ...t, rate: t.rate * speed })) : [],
     width: 0,
@@ -138,12 +148,15 @@ export function estimateBus(
       placement.sides,
       machine.locked,
       upcomingTaps(demands, placement, i),
+      faceLimits(machine),
     );
     steps.push({
       row,
       x: machine.x,
       y: machine.y,
       side: machine.side,
+      direction: machine.direction,
+      fluidTaps: machine.fluidTaps?.map((tap) => ({ ...tap, rate: tap.rate * speed })),
       north: banks.tracks.filter((lane) => lane.side === 'north'),
       south: banks.tracks.filter((lane) => lane.side === 'south'),
       rearrange: false,
@@ -163,14 +176,15 @@ export function estimateBus(
   for (const [i, step] of steps.entries()) {
     const tracks = [...step.north, ...step.south];
     for (const lane of tracks) lane.previous = previousSlots.get(lane.id);
-    const banks = measureBanks(tracks);
+    const banks = measureBanks(tracks, faceLimits(step));
+    assignTapOffsets(step);
     step.rearrange = banks.relocations > 0;
     step.x += result.relocations * 3 + (step.rearrange ? 3 : 0);
     result.width = Math.max(result.width, step.x + 3);
     result.lanes = Math.max(result.lanes, banks.lanes);
     result.northWidth = Math.max(result.northWidth, banks.northWidth);
     result.southWidth = Math.max(result.southWidth, banks.southWidth);
-    insertions += banks.taps;
+    insertions += banks.taps + (step.fluidTaps?.length ?? 0);
     result.long += banks.long;
     result.nearDrops += banks.nearDrops;
     result.relocations += Number(step.rearrange);
@@ -195,6 +209,7 @@ export function estimateBus(
   // Score belt span and routing work together. Beyond-reach taps need a different physical plan.
   result.cost =
     3 * result.lanes +
+    costWeights.splitFluid * result.splitFluids +
     (costWeights.beltSpan * lengthCost +
       costWeights.insertion * insertions +
       costWeights.longTap * result.long +
@@ -385,6 +400,7 @@ function assignBanks(
   reserved: BusPlacement['sides'],
   locked: boolean,
   upcoming?: Map<string, LaneRates>,
+  limits?: Record<Side, number>,
 ): Banks {
   const access = (lane: LaneRates) => (lane.tap ? lane : (upcoming?.get(lane.id) ?? lane));
   const old = new Map(
@@ -420,6 +436,10 @@ function assignBanks(
       for (const side of fixed ? [fixed] : sides) {
         const slots = occupied[side];
         const width = Math.max(0, ...[...slots.keys()].map((slot) => slot + 1));
+        const faceFull =
+          limits &&
+          lane.tap &&
+          [...slots.values()].filter((track) => track.tap).length >= limits[side];
         // The lanes of a single physical belt must run in the same direction.
         for (let slot = 0; slot < Math.max(width, lanes.length) + 2; slot++) {
           if (slots.has(slot)) continue;
@@ -428,6 +448,7 @@ function assignBanks(
           const extraBelts = Math.ceil(Math.max(width, slot + 1) / 2) - Math.ceil(width / 2);
           const cost =
             tapCost(access(lane), slot) +
+            (faceFull ? costWeights.outside : 0) +
             0.14 * slot +
             0.45 * extraBelts +
             (prior && prior.slot !== slot ? costWeights.laneMove : 0) +
@@ -439,7 +460,7 @@ function assignBanks(
       const { side, slot } = best!;
       occupied[side].set(slot, { ...lane, side, slot, previous: prior?.slot });
     }
-    const banks = measureBanks([...occupied.north.values(), ...occupied.south.values()]);
+    const banks = measureBanks([...occupied.north.values(), ...occupied.south.values()], limits);
     if (upcoming) {
       for (const lane of banks.tracks) {
         if (lane.tap || !upcoming.has(lane.id)) continue;
@@ -468,7 +489,7 @@ function tapCost(lane: LaneRates, slot: number): number {
   );
 }
 
-function measureBanks(tracks: BusLane[]): Banks {
+function measureBanks(tracks: BusLane[], limits?: Record<Side, number>): Banks {
   const north = tracks.filter((track) => track.side === 'north');
   const south = tracks.filter((track) => track.side === 'south');
   const width = (bank: BusLane[]) =>
@@ -480,7 +501,15 @@ function measureBanks(tracks: BusLane[]): Banks {
   const outputs = taps.filter((track) => track.tap === 'output');
   const nearDrops = outputs.filter((track) => track.slot % 2 === 0).length;
   const outside =
-    taps.filter((track) => track.slot >= reachableLanes).length + Math.max(0, outputs.length - 4);
+    taps.filter((track) => track.slot >= reachableLanes).length +
+    Math.max(0, outputs.length - 4) +
+    (limits
+      ? sides.reduce(
+          (sum, side) =>
+            sum + Math.max(0, taps.filter((tap) => tap.side === side).length - limits[side]),
+          0,
+        )
+      : 0);
   const continuing = tracks.filter((track) => track.previous !== undefined);
   const relocations = continuing.filter((track) => track.previous !== track.slot).length;
   let crossings = 0;
@@ -514,4 +543,25 @@ function measureBanks(tracks: BusLane[]): Banks {
     outside,
     cost,
   };
+}
+
+function faceLimits(machine: Position): Record<Side, number> | undefined {
+  if (!machine.fluidTaps) return undefined;
+  return {
+    north: 3 - machine.fluidTaps.filter((tap) => tap.side === 'north').length,
+    south: 3 - machine.fluidTaps.filter((tap) => tap.side === 'south').length,
+  };
+}
+
+/** Use only face tiles that are free of the selected fluid connections. */
+function assignTapOffsets(step: BusStep) {
+  if (!step.fluidTaps) return;
+  for (const side of sides) {
+    const free = [0, 1, 2].filter(
+      (offset) => !step.fluidTaps!.some((tap) => tap.side === side && tap.offset === offset),
+    );
+    for (const lane of step[side].filter((lane) => lane.tap).sort((a, b) => a.slot - b.slot)) {
+      lane.offset = free.shift();
+    }
+  }
 }

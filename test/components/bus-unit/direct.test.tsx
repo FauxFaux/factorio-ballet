@@ -23,7 +23,7 @@ async function renderCircuits(count: number) {
   const user = userEvent.setup();
   render(
     <DatasetProvider value={ds}>
-      <BusUnit entries={entries} solution={solution} belt={chosen.belt} />
+      <BusUnit entries={entries} solution={solution} belt={chosen.belt} progress={0} />
     </DatasetProvider>,
   );
   return user;

@@ -96,12 +96,12 @@ for `W:A` on cable. For resources with several producers or consumers, use the m
 across all of them. The exported `layoutOptions` describe existing kernel sizes and column
 capacities. Bus-unit plans will have their own geometry and insertion constraints.
 
-Initially assume a complete solution with positive counts, an acyclic recipe dependency graph,
-item-only recipes and only forward belt transport for internal resources. Round each solved count up
-(allowing for floating-point noise) and distribute each row's actual input and output rates evenly
-across its physical machines. This gives each machine in a row utilization equal to the solved count
-divided by the rounded count and preserves the original cell throughput. Cyclic recipes, returned
-catalysts and internal westbound belts need extensions to the flow model.
+Initially assume a complete solution with positive counts, an acyclic item dependency graph, and
+only forward belt transport for internal items. Round each solved count up (allowing for
+floating-point noise) and distribute each row's actual input and output rates evenly across its
+physical machines. This gives each machine in a row utilization equal to the solved count divided by
+the rounded count and preserves the original cell throughput. Cyclic item dependencies, returned
+items and internal westbound belts need extensions to the flow model.
 
 ## Searching machine orders
 
@@ -305,6 +305,29 @@ inspect the lane layout at each multiplier with fresh lane allocations for the s
 model estimates transport and access complexity. Physical inserter throughput, exact belt geometry
 and underground routing remain outside the sketch.
 
+## Fluid connections
+
+Fluid ingredients and products retain their solved rates for the legend and export. They do not
+require lanes, affect the order search's forward-flow constraint, or participate in direct
+insertion. The sketch reserves one pipe connection per fluid ingredient or product, using the
+selected machine's prototype fluid boxes and the recipe's fluid-box assignments. It rotates the
+machine to expose those ports on its north or south faces. The search coordinates rotations across
+recipe rows to keep each fluid on one bank. It retains up to four promising rotation combinations
+for each side preference plus the independent per-row preferred rotations. Each fluid that appears
+on both banks adds 12 to the layout cost, regardless of the number of taps or speed. This allows
+split connections when they improve item access or avoid more expensive geometry. All copies of an
+entry use the same orientation across the layout and speed multipliers. For example, an electric
+engine assembler reserves the middle tile on the lubricant input face. A recipe using fluid input
+and output ports on opposite faces reserves both.
+
+Fluid machines use the existing three-tile machine footprint. Each allocated fluid connection
+occupies one face tile, leaving the other tiles for item inserters. Item taps on a fluid machine are
+assigned distinct available tiles. Excess taps count towards the access-budget warning. A stacked
+machine can use fluid ports on its outer face. The fluid arrow ends at the port; pipe routing and
+pipe throughput are outside the sketch. Fluid connections count as one insertion each in the
+complexity score, regardless of speed. Machines requiring a different footprint or connections that
+cannot all face north or south are unsupported by this initial fluid layout.
+
 ## Sharing a plan
 
 Version 2 of `bus-unit-plan` records the placement kind and the selected speed's geometry. Each step
@@ -313,3 +336,8 @@ machine. A stacked step's `side` names the bank it can reach. Each direct transf
 `from` and `to` step indices, material, rate at that speed and tile offset along the source face,
 zero-based from the west or north. A westward transfer has a larger `from` index than `to`.
 Per-recipe base rates remain gross so the original problem can be reconstructed.
+
+Fluid-using steps include the machine `direction` and `fluidTaps`, with the material, flow, face,
+zero-based tile offset, fluid-box index and rate at the selected speed. Their item lane taps include
+an `offset` when a face tile has been allocated. The `splitFluids` estimate counts distinct fluids
+with connections on both banks.

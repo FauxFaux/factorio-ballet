@@ -1,4 +1,5 @@
-import type { ResourceId } from '../../types.ts';
+import { isItem, type ResourceId } from '../../types.ts';
+import { fluidLayoutSelections, type FluidLayout, type FluidSelection } from './fluids.ts';
 import type { BusProblem } from './search.ts';
 
 export type Side = 'north' | 'south';
@@ -13,7 +14,7 @@ export interface DirectTransfer {
   rate: number;
 }
 
-export interface Position {
+export interface Position extends Partial<FluidLayout> {
   /** Top left in tiles, relative to the ordinary machine row. */
   x: number;
   y: number;
@@ -48,10 +49,20 @@ export function placeMachines(
   kind: BusPlacement['kind'],
   // One choice per eligible horizontal transfer, in machine and product order.
   adjacent?: readonly boolean[],
+  fluidSelection: Side | FluidSelection = 'north',
 ): BusPlacement {
+  const layouts =
+    typeof fluidSelection === 'string'
+      ? fluidLayoutSelections(problem.fluidLayouts, fluidSelection)[0]
+      : fluidSelection;
   const machines: Machine[] = order.map((row) => ({
-    inputs: problem.inputs[row],
-    outputs: problem.outputs[row],
+    ...layouts[row],
+    inputs: layouts[row]
+      ? new Map([...problem.inputs[row]].filter(([id]) => isItem(id)))
+      : problem.inputs[row],
+    outputs: layouts[row]
+      ? new Map([...problem.outputs[row]].filter(([id]) => isItem(id)))
+      : problem.outputs[row],
     x: 0,
     y: 0,
     locked: false,
@@ -79,6 +90,11 @@ export function placeMachines(
       return false;
     const lower = machines[i];
     const upper = machines[i + 3];
+    if (
+      lower.fluidTaps?.some((tap) => tap.side !== 'south') ||
+      upper.fluidTaps?.some((tap) => tap.side !== 'north')
+    )
+      return false;
     for (const [material, rate] of lower.outputs) {
       const demand = upper.inputs.get(material);
       if (!demand || Math.abs(3 * rate - 2 * demand) > epsilon) continue;
@@ -135,7 +151,7 @@ export function placeMachines(
       ]) {
         for (const material of problem.outputs[order[from]].keys()) {
           if (!offsets.length) break;
-          if (!problem.inputs[order[to]].has(material)) continue;
+          if (!isItem(material) || !problem.inputs[order[to]].has(material)) continue;
           const offset = offsets.shift()!;
           const enabled = adjacent?.[choice] !== false;
           choice++;

@@ -1,5 +1,12 @@
 import type { Solution } from '../../solve/index.ts';
-import type { ResourceId } from '../../types.ts';
+import { isFluid, isItem, type ResourceId } from '../../types.ts';
+import {
+  fluidLayouts,
+  fluidLayoutSelections,
+  type FluidLayout,
+  type FluidMachine,
+  type FluidSelection,
+} from './fluids.ts';
 import { estimateBus, type BusEstimate } from './lanes.ts';
 import { placeMachines, type BusPlacement } from './placement.ts';
 
@@ -18,6 +25,7 @@ export interface BusProblem {
   returns: Map<ResourceId, number>;
   utilizations: number[];
   laneCapacity: number;
+  fluidLayouts?: FluidLayout[][];
 }
 
 export interface BusDesign {
@@ -34,50 +42,21 @@ export type BusSearch =
   | { problem: BusProblem; sampled: number; designs: BusDesign[] }
   | { reason: string };
 
-export function searchBus(solution: Solution, beltCapacity: number): BusSearch {
-  const problem = normalize(solution, beltCapacity);
+export function searchBus(
+  solution: Solution,
+  beltCapacity: number,
+  machines?: readonly (FluidMachine | undefined)[],
+): BusSearch {
+  const problem = normalize(solution, beltCapacity, machines);
   if (typeof problem === 'string') return { reason: problem };
 
   const orders = sampleOrders(problem);
   if (!orders.length) return { reason: 'No forward machine order was found for these rates.' };
 
   const physical = physicalOrders(problem, orders);
-  const candidates = physical
-    .map((order) => placeMachines(problem, order, 'belt'))
-    .filter((layout) => layout.feasible)
-    .map((layout) => evaluate(problem, layout));
-  const beltOrders = new Set(candidates.map((d) => d.order));
-  for (const kind of ['adjacent', 'stacked'] as const) {
-    // Use the potential direct rate only to shortlist orders. The resulting
-    // placements compete on actual lane allocations, including their gaps.
-    const options = physical.flatMap((order) => {
-      const placement = placeMachines(problem, order, kind);
-      if (
-        !placement.transfers.length ||
-        (kind === 'stacked' && !placement.machines.some((m) => m.side)) ||
-        !placement.feasible
-      )
-        return [];
-      const rate = placement.transfers.reduce((sum, t) => sum + t.rate, 0);
-      return [{ placement, rate }];
-    });
-    const full = options
-      .sort((a, b) => b.rate - a.rate)
-      .slice(0, 32)
-      .map(({ placement }) => evaluate(problem, placement));
-    candidates.push(...full);
-    // Keep subset search out of the 384-order inner loop.
-    const seeds = new Set<BusDesign>();
-    for (const objective of insertionObjectives) {
-      const best = full.toSorted(compareBy(objective))[0];
-      if (best) seeds.add(best);
-    }
-    // Access to the no-insertion alternative makes these orders especially
-    // useful at baseline, even if a compulsory handoff wins at higher speeds.
-    const optional = full.filter((d) => beltOrders.has(d.order)).sort(compareBy(baseline))[0];
-    if (optional) seeds.add(optional);
-    for (const seed of seeds) candidates.push(...insertionVariants(problem, seed));
-  }
+  const candidates = fluidLayoutSelections(problem.fluidLayouts).flatMap((selection) =>
+    layoutCandidates(problem, physical, selection),
+  );
 
   const selected: BusDesign[] = [];
   const objectives: [string, Objective][] = [
@@ -104,6 +83,51 @@ export function searchBus(solution: Solution, beltCapacity: number): BusSearch {
     if (best) selected.push({ ...best, label });
   }
   return { problem, sampled: physical.length, designs: selected };
+}
+
+function layoutCandidates(
+  problem: BusProblem,
+  physical: number[][],
+  fluidSelection: FluidSelection,
+): BusDesign[] {
+  const candidates = physical
+    .map((order) => placeMachines(problem, order, 'belt', undefined, fluidSelection))
+    .filter((layout) => layout.feasible)
+    .map((layout) => evaluate(problem, layout));
+  const beltOrders = new Set(candidates.map((d) => d.order));
+  for (const kind of ['adjacent', 'stacked'] as const) {
+    // Use the potential direct rate only to shortlist orders. The resulting
+    // placements compete on actual lane allocations, including their gaps.
+    const options = physical.flatMap((order) => {
+      const placement = placeMachines(problem, order, kind, undefined, fluidSelection);
+      if (
+        !placement.transfers.length ||
+        (kind === 'stacked' && !placement.machines.some((m) => m.side)) ||
+        !placement.feasible
+      )
+        return [];
+      const rate = placement.transfers.reduce((sum, t) => sum + t.rate, 0);
+      return [{ placement, rate }];
+    });
+    const full = options
+      .sort((a, b) => b.rate - a.rate)
+      .slice(0, 32)
+      .map(({ placement }) => evaluate(problem, placement));
+    candidates.push(...full);
+    // Keep subset search out of the 384-order inner loop.
+    const seeds = new Set<BusDesign>();
+    for (const objective of insertionObjectives) {
+      const best = full.toSorted(compareBy(objective))[0];
+      if (best) seeds.add(best);
+    }
+    // Access to the no-insertion alternative makes these orders especially
+    // useful at baseline, even if a compulsory handoff wins at higher speeds.
+    const optional = full.filter((d) => beltOrders.has(d.order)).sort(compareBy(baseline))[0];
+    if (optional) seeds.add(optional);
+    for (const seed of seeds) candidates.push(...insertionVariants(problem, seed, fluidSelection));
+  }
+
+  return candidates;
 }
 
 type Objective = (design: BusDesign) => number;
@@ -139,7 +163,11 @@ function evaluate(problem: BusProblem, placement: BusPlacement): BusDesign {
 }
 
 /** Score optional horizontal links. The four links within each stack stay together. */
-function insertionVariants(problem: BusProblem, full: BusDesign): BusDesign[] {
+function insertionVariants(
+  problem: BusProblem,
+  full: BusDesign,
+  fluidSelection: FluidSelection,
+): BusDesign[] {
   const { order, placement } = full;
   const count = placement.adjacentCount;
   if (!count) return [];
@@ -148,7 +176,7 @@ function insertionVariants(problem: BusProblem, full: BusDesign): BusDesign[] {
     const key = enabled.join();
     const cached = trials.get(key);
     if (cached) return cached;
-    const layout = placeMachines(problem, order, placement.kind, enabled);
+    const layout = placeMachines(problem, order, placement.kind, enabled, fluidSelection);
     if (!layout.feasible) return;
     const design = evaluate(problem, layout);
     trials.set(key, design);
@@ -183,7 +211,11 @@ function insertionVariants(problem: BusProblem, full: BusDesign): BusDesign[] {
   return [...trials.values()];
 }
 
-function normalize(solution: Solution, beltCapacity: number): BusProblem | string {
+function normalize(
+  solution: Solution,
+  beltCapacity: number,
+  machines?: readonly (FluidMachine | undefined)[],
+): BusProblem | string {
   if (!solution.complete || !solution.counts.length) return 'Solve the cell first.';
   if (!Number.isFinite(beltCapacity) || beltCapacity <= 0)
     return 'Choose a belt with positive capacity.';
@@ -206,14 +238,15 @@ function normalize(solution: Solution, beltCapacity: number): BusProblem | strin
     );
   const inputs = solution.inputRates.map(utilizedRates);
   const outputs = solution.outputRates.map(utilizedRates);
-  if (inputs.some((rates, row) => [...rates.keys()].some((id) => outputs[row].has(id)))) {
+  if (
+    inputs.some((rates, row) => [...rates.keys()].some((id) => isItem(id) && outputs[row].has(id)))
+  ) {
     return 'Returned ingredients need a separate local route.';
   }
   const materials = new Set([...inputs, ...outputs].flatMap((rates) => [...rates.keys()]));
   const supply = new Map<ResourceId, number>();
   const returns = new Map<ResourceId, number>();
   for (const material of materials) {
-    if (!material.startsWith('item:')) return 'The bus currently supports item-only cells.';
     const consumed = inputs.reduce(
       (sum, rates, i) => sum + (rates.get(material) ?? 0) * whole[i],
       0,
@@ -224,7 +257,8 @@ function normalize(solution: Solution, beltCapacity: number): BusProblem | strin
     );
     if (consumed - produced > epsilon) supply.set(material, consumed - produced);
     if (produced - consumed > epsilon) {
-      if (consumed > epsilon) return 'Surplus intermediate exports need a separate return route.';
+      if (isItem(material) && consumed > epsilon)
+        return 'Surplus intermediate exports need a separate return route.';
       returns.set(material, produced - consumed);
     }
   }
@@ -235,7 +269,7 @@ function normalize(solution: Solution, beltCapacity: number): BusProblem | strin
   const pending = whole.map((_, index) => index);
   while (pending.length) {
     const index = pending.findIndex((row) =>
-      [...inputs[row].keys()].every((id) => available.has(id)),
+      [...inputs[row].keys()].every((id) => isFluid(id) || available.has(id)),
     );
     if (index < 0)
       return 'The bus requires an acyclic recipe chain with forward-only intermediates.';
@@ -243,7 +277,17 @@ function normalize(solution: Solution, beltCapacity: number): BusProblem | strin
     for (const id of outputs[row].keys()) available.add(id);
   }
 
+  const layouts = whole.map((_, row) => {
+    if (![...inputs[row].keys(), ...outputs[row].keys()].some(isFluid)) return [];
+    return fluidLayouts(inputs[row], outputs[row], machines?.[row]);
+  });
+  for (const [row, options] of layouts.entries()) {
+    if (!options.length && [...inputs[row].keys(), ...outputs[row].keys()].some(isFluid)) {
+      return `Machine row ${row + 1} needs fluid ports on the north or south faces of a 3×3 machine.`;
+    }
+  }
   return {
+    fluidLayouts: layouts.some((options) => options.length) ? layouts : undefined,
     counts: whole,
     inputs,
     outputs,
@@ -282,12 +326,13 @@ function sampleOrders(problem: BusProblem): number[][] {
         if (
           !count ||
           [...problem.inputs[row]].some(
-            ([id, rate]) => (flow.get(id) ?? 0) + epsilon < rate * batch,
+            ([id, rate]) => isItem(id) && (flow.get(id) ?? 0) + epsilon < rate * batch,
           )
         )
           return [];
         const pressure = [...problem.inputs[row]].reduce(
-          (sum, [id, rate]) => sum + (problem.supply.has(id) ? 0 : rate / problem.laneCapacity),
+          (sum, [id, rate]) =>
+            sum + (isFluid(id) || problem.supply.has(id) ? 0 : rate / problem.laneCapacity),
           0,
         );
         const weight = 1 + pressureWeight * pressure + (row === order.at(-1) ? sameWeight : 0);
@@ -328,7 +373,10 @@ function physicalOrders(problem: BusProblem, orders: number[][]): number[][] {
     for (let i = 1; i < order.length; i++) {
       const left = order[i - 1],
         right = order[i];
-      if (![...problem.outputs[left].keys()].some((id) => problem.inputs[right].has(id))) continue;
+      if (
+        ![...problem.outputs[left].keys()].some((id) => isItem(id) && problem.inputs[right].has(id))
+      )
+        continue;
       if (flipped[i - 1] === left) {
         flipped[i - 1] = right;
         flipped[i] = left;

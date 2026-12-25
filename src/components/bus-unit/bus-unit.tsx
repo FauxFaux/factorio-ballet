@@ -1,6 +1,6 @@
 import './bus-unit.css';
 import { useMemo, useState } from 'preact/hooks';
-import type { CellEntry } from '../../cell.ts';
+import { entryMachine, entryRecipe, type CellEntry } from '../../cell.ts';
 import {
   bankEnd,
   bankIndices,
@@ -39,16 +39,29 @@ export function BusUnit({
   entries,
   solution,
   belt,
+  progress,
 }: {
   entries: readonly CellEntry[];
   solution: Solution;
   belt: Belt;
+  progress: number;
 }) {
-  const { data, iconMap } = useDataset();
+  const ds = useDataset();
+  const { data, iconMap } = ds;
   const machines = labelRecipes(entries.map((entry) => recipeName(data, entry.recipe)));
   const result = useMemo(
-    () => searchBus(solution, belt.itemsPerSecond),
-    [solution, belt.itemsPerSecond],
+    () =>
+      searchBus(
+        solution,
+        belt.itemsPerSecond,
+        entries.map((entry) => {
+          const recipe = entryRecipe(data, entry);
+          const machineId = recipe && entryMachine(entry, recipe, progress, ds);
+          const machine = machineId ? data.machines[machineId] : undefined;
+          return recipe && machine ? { recipe, machine } : undefined;
+        }),
+      ),
+    [solution, belt.itemsPerSecond, entries, ds, data, progress],
   );
   const [speed, setSpeed] = useState<number>(1);
   return (
@@ -104,6 +117,8 @@ export function BusUnit({
             hollow dots mark near-lane drops. Shaded transitions reserve three tiles for
             rearrangement. ✓ checks access to four lanes per side and up to four output taps.
             Inserter throughput is unverified. Speed changes reallocate belts for the same layout.
+            {result.problem.fluidLayouts &&
+              ' Fluid arrows mark reserved pipe connections. Access checks include the remaining face tiles for item taps. Pipe routing and fluid throughput are omitted.'}
           </p>
         </>
       )}
@@ -143,8 +158,10 @@ function DesignCard({
       <header class="bus-unit-card-head">
         <strong>{design.label}</strong>
         <span>
-          {layoutNames[design.placement.kind]} · Overall score {fmt(design.score)} · {design.runs}{' '}
-          machine runs
+          {design.placement.kind === 'belt' && problem.fluidLayouts
+            ? 'Belt and fluid taps'
+            : layoutNames[design.placement.kind]}{' '}
+          · Overall score {fmt(design.score)} · {design.runs} machine runs
           {design.repeats > 1 ? ` · ${design.repeats} identical blocks` : ''}
         </span>
         <button
@@ -234,6 +251,11 @@ function DesignCard({
             <span>
               <b>{estimate.crossings}</b> crossings
             </span>
+            {estimate.splitFluids > 0 && (
+              <span>
+                <b>{estimate.splitFluids}</b> fluids on both sides
+              </span>
+            )}
             {estimate.outside > 0 && (
               <span class="bus-unit-warning">
                 <b>{estimate.outside}</b> beyond access budget
@@ -329,7 +351,11 @@ function BusDiagram({
             (track) => track.id === lane.id,
           );
           const previousY = laneY(previous < 0 ? index : previous, prior?.slot ?? lane.slot);
-          const x = machineX(index) + ((taps.indexOf(lane) + 1) * stepWidth) / (taps.length + 1);
+          const x =
+            machineX(index) +
+            (lane.offset !== undefined
+              ? (lane.offset + 0.5) * tile
+              : ((taps.indexOf(lane) + 1) * stepWidth) / (taps.length + 1));
           const color = palette.get(lane.material);
           const edge = machineY(index) + ((south ? 1 : -1) * machineHeight) / 2;
           const target = lane.tap === 'input' ? edge : y;
@@ -368,7 +394,7 @@ function BusDiagram({
                 stroke="var(--bg)"
                 stroke-width="0.8"
               />
-              {lane.tap && (
+              {lane.tap && (!step.fluidTaps || lane.offset !== undefined) && (
                 <g>
                   <path
                     d={`M ${x} ${source} V ${target}`}
@@ -436,7 +462,10 @@ function BusDiagram({
               rx="4"
               class="bus-unit-machine"
             >
-              <title>{machines[step.row].name}</title>
+              <title>
+                {machines[step.row].name}
+                {step.direction ? ` · facing ${step.direction}` : ''}
+              </title>
             </rect>
             <text
               x={left + stepWidth / 2}
@@ -451,6 +480,29 @@ function BusDiagram({
       })}
       {drawBank(false)}
       {drawBank(true)}
+      {steps.flatMap(
+        (step, index) =>
+          step.fluidTaps?.map((tap) => {
+            const x = machineX(index) + (tap.offset + 0.5) * tile;
+            const sign = tap.side === 'north' ? -1 : 1;
+            const edge = machineY(index) + (sign * machineHeight) / 2;
+            const port = edge + sign * 10;
+            const color = palette.get(tap.material);
+            const target = tap.flow === 'input' ? edge : port;
+            const direction = tap.flow === 'input' ? -sign : sign;
+            return (
+              <g key={`${index}/${tap.flow}/${tap.material}`}>
+                <title>
+                  {resourceName(data, tap.material)} · {fmt(tap.rate)}/s · fluid {tap.flow} ·{' '}
+                  {tap.side} port · tile {tap.offset + 1}
+                </title>
+                <path d={`M ${x} ${edge} V ${port}`} stroke={color} stroke-width="3" />
+                <circle cx={x} cy={port} r="3.5" stroke={color} fill="var(--bg)" />
+                <path d={`M ${x} ${target} l -4 ${-direction * 5} h 8 Z`} fill={color} />
+              </g>
+            );
+          }) ?? [],
+      )}
       {transfers.map(({ from, to, material, rate, offset }, i) => {
         const vertical = steps[from].y !== steps[to].y;
         const west = !vertical && steps[from].x > steps[to].x;
