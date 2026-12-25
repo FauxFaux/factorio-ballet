@@ -24,10 +24,11 @@ export function busPlanJson({
 }) {
   return {
     type: 'bus-unit-plan',
-    version: 1,
+    version: 2,
     dataset,
     design: {
       label: design.label,
+      kind: design.placement.kind,
       order: design.order,
       runs: design.runs,
       repeats: design.repeats,
@@ -45,7 +46,9 @@ export function busPlanJson({
     })),
     baseSupply: Object.fromEntries(problem.supply),
     baseReturns: Object.fromEntries(problem.returns),
-    speedEstimates: design.estimates.map(({ steps: _steps, ...summary }) => summary),
+    speedEstimates: design.estimates.map(
+      ({ steps: _steps, transfers: _transfers, ...summary }) => summary,
+    ),
     plan: estimate,
   };
 }

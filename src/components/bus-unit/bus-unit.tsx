@@ -1,7 +1,12 @@
 import './bus-unit.css';
 import { useMemo, useState } from 'preact/hooks';
 import type { CellEntry } from '../../cell.ts';
-import { estimateBus, type BusEstimate, type BusLane } from '../../compute/bus-unit/lanes.ts';
+import {
+  bankEnd,
+  bankIndices,
+  estimateBus,
+  type BusEstimate,
+} from '../../compute/bus-unit/lanes.ts';
 import { searchBus, type BusDesign, type BusProblem } from '../../compute/bus-unit/search.ts';
 import { recipeName, resourceName } from '../../data/index.ts';
 import { useDataset } from '../../dataset/context.tsx';
@@ -12,6 +17,12 @@ import { recipeIconStyle } from '../icon.tsx';
 import { ResourceIcon } from '../resource.tsx';
 import { labelRecipes, type RecipeLabel } from './machine-labels.ts';
 import { busPlanJson } from './as-json.ts';
+
+const layoutNames = {
+  belt: 'Belt only',
+  adjacent: 'Adjacent machines',
+  stacked: 'Two rows',
+};
 
 const colors = [
   '#5ad2cb',
@@ -47,7 +58,7 @@ export function BusUnit({
       ) : (
         <>
           <header class="bus-unit-header">
-            <strong>Linear bus</strong>
+            <strong>Bus layouts</strong>
             <span>
               {result.sampled} distinct orders · {belt.human ?? 'Belt'} ·{' '}
               {fmt(belt.itemsPerSecond / 2)}/s per lane
@@ -77,7 +88,7 @@ export function BusUnit({
           </div>
           {result.designs.map((design) => (
             <DesignCard
-              key={design.order.join(',')}
+              key={design.placement.kind + design.order.join(',')}
               design={design}
               problem={result.problem}
               speed={speed}
@@ -88,11 +99,11 @@ export function BusUnit({
             />
           ))}
           <p class="bus-unit-note">
-            Conceptual lane plans. Both sides can carry ingredients and products. A machine can read
-            four lanes per side and drop onto four reachable output lanes in total. Dashed taps
-            indicate longer reach; hollow dots mark near-lane drops. Shaded transitions reserve 0.75
-            machine widths, and crossing lanes suggest undergrounds. ✓ means within the simplified
-            access budget. Speed changes reallocate lanes for the same machine order.
+            Arrows between machines show direct insertion. Hover for transfer rates. Stacked
+            machines tap only the belts on their outer side. Dashed taps indicate longer reach and
+            hollow dots mark near-lane drops. Shaded transitions reserve three tiles for
+            rearrangement. ✓ checks access to four lanes per side and up to four output taps.
+            Inserter throughput is unverified. Speed changes reallocate belts for the same layout.
           </p>
         </>
       )}
@@ -120,8 +131,8 @@ function DesignCard({
   const { data, id: dataset } = useDataset();
   const [copyStatus, setCopyStatus] = useState('');
   const estimate = useMemo(
-    () => estimateBus(problem, design.order, speed, true),
-    [problem, design.order, speed],
+    () => estimateBus(problem, design.placement, speed, true),
+    [problem, design, speed],
   );
   const materials = [
     ...new Set([...problem.inputs, ...problem.outputs].flatMap((rates) => [...rates.keys()])),
@@ -132,7 +143,8 @@ function DesignCard({
       <header class="bus-unit-card-head">
         <strong>{design.label}</strong>
         <span>
-          Overall score {fmt(design.score)} · {design.runs} machine runs
+          {layoutNames[design.placement.kind]} · Overall score {fmt(design.score)} · {design.runs}{' '}
+          machine runs
           {design.repeats > 1 ? ` · ${design.repeats} identical blocks` : ''}
         </span>
         <button
@@ -194,6 +206,14 @@ function DesignCard({
               <b>{fmt(estimate.cost)}</b> cost at {speed}×
             </span>
             <span>
+              <b>{estimate.width}</b> tiles wide
+            </span>
+            {estimate.transfers.length > 0 && (
+              <span>
+                <b>{estimate.transfers.length}</b> direct transfers
+              </span>
+            )}
+            <span>
               <b>{estimate.lanes}</b> peak lanes
             </span>
             <span>
@@ -250,9 +270,10 @@ function DesignCard({
 }
 
 const lanePitch = 9;
-const machineHeight = 30;
-const stepWidth = 52;
-const transitionWidth = stepWidth * 0.75;
+const tile = 16;
+const stepWidth = 3 * tile;
+const machineHeight = stepWidth;
+const origin = 44;
 const padding = 14;
 
 function BusDiagram({
@@ -269,41 +290,48 @@ function BusDiagram({
   repeats: number;
 }) {
   const { data } = useDataset();
-  const center = padding + estimate.northWidth * lanePitch + 28;
+  const { steps, transfers } = estimate;
+  const stacked = steps.some((step) => step.side);
+  const center =
+    padding + estimate.northWidth * lanePitch + machineHeight / 2 + 14 + (stacked ? 4 * tile : 0);
   const height = center + machineHeight / 2 + 14 + estimate.southWidth * lanePitch + padding;
-  let end = 44;
-  const columns = estimate.steps.map((step) => {
-    const start = end;
-    const left = start + (step.rearrange ? transitionWidth : 0);
-    end = left + stepWidth;
-    return { step, start, left, right: end };
-  });
-  const width = end + 18;
-  const laneY = (slot: number, south: boolean) =>
-    center + (south ? 1 : -1) * (machineHeight / 2 + 14 + (slot + 0.5) * lanePitch);
+  const width = origin + estimate.width * tile + 18;
+  const machineX = (i: number) => origin + steps[i].x * tile;
+  const machineY = (i: number) => center + steps[i].y * tile;
 
-  function bank(tracks: BusLane[], south: boolean, start: number, left: number, right: number) {
+  // Each bank follows the row it faces, skipping the other row's logical cuts.
+  function bank(index: number, previous: number, south: boolean) {
+    const step = steps[index];
+    const tracks = south ? step.south : step.north;
+    const start = origin + (previous < 0 ? 0 : bankEnd(steps, previous) * tile);
+    const left = Math.max(start, machineX(index) - (step.side === 'north' ? tile : 0));
+    const right = origin + bankEnd(steps, index) * tile;
+    const laneY = (i: number, slot: number) =>
+      machineY(i) + (south ? 1 : -1) * (machineHeight / 2 + 14 + (slot + 0.5) * lanePitch);
     const middle = (left + right) / 2;
     const taps = tracks.filter((lane) => lane.tap);
     const pairs = [...new Set(tracks.map((lane) => Math.floor(lane.slot / 2)))];
     return (
-      <g>
+      <g key={index}>
         {pairs.map((pair) => (
           <rect
             key={pair}
             x={left}
-            y={(laneY(pair * 2, south) + laneY(pair * 2 + 1, south)) / 2 - lanePitch + 1}
+            y={(laneY(index, pair * 2) + laneY(index, pair * 2 + 1)) / 2 - lanePitch + 1}
             width={right - left}
             height={2 * lanePitch - 2}
             fill="var(--border)"
           />
         ))}
         {tracks.map((lane) => {
-          const y = laneY(lane.slot, south);
-          const previousY = laneY(lane.previous ?? lane.slot, south);
-          const x = left + ((taps.indexOf(lane) + 1) * (right - left)) / (taps.length + 1);
+          const y = laneY(index, lane.slot);
+          const prior = steps[previous]?.[south ? 'south' : 'north'].find(
+            (track) => track.id === lane.id,
+          );
+          const previousY = laneY(previous < 0 ? index : previous, prior?.slot ?? lane.slot);
+          const x = machineX(index) + ((taps.indexOf(lane) + 1) * stepWidth) / (taps.length + 1);
           const color = palette.get(lane.material);
-          const edge = center + ((south ? 1 : -1) * machineHeight) / 2;
+          const edge = machineY(index) + ((south ? 1 : -1) * machineHeight) / 2;
           const target = lane.tap === 'input' ? edge : y;
           const source = lane.tap === 'input' ? y : edge;
           const direction = Math.sign(target - source);
@@ -365,11 +393,16 @@ function BusDiagram({
     );
   }
 
+  function drawBank(south: boolean) {
+    const indices = bankIndices(steps, south ? 'south' : 'north');
+    return indices.map((index, i) => bank(index, indices[i - 1] ?? -1, south));
+  }
+
   return (
     <svg
       class="bus-unit-diagram"
       role="img"
-      aria-label="Machines with forward ingredient lanes and westbound products on both sides"
+      aria-label={`Machines with forward ingredient lanes and westbound products, ${stacked ? 'two rows' : 'one row'}, ${transfers.length} direct transfers`}
       viewBox={`0 0 ${width} ${height}`}
       style={{ width: `${width / 18}rem` }}
     >
@@ -379,46 +412,61 @@ function BusDiagram({
       <text x="6" y={center + 9} class="bus-unit-direction">
         edge
       </text>
-      {columns.map(({ step, start, left, right }, index) => (
-        <g key={index}>
-          {index > 0 && repeats > 1 && index % (columns.length / repeats) === 0 && (
-            <path
-              d={`M ${start} 4 V ${height - 4}`}
-              stroke="var(--accent)"
-              stroke-dasharray="3 3"
-            />
-          )}
-          {step.rearrange && (
+      {steps.map((step, index) => {
+        const left = machineX(index);
+        const y = machineY(index);
+        const start = left - (step.rearrange ? stepWidth : 0);
+        return (
+          <g key={index}>
+            {step.rearrange && (
+              <rect x={start} y="4" width={stepWidth} height={height - 8} fill="var(--accent-bg)" />
+            )}
+            {index > 0 && repeats > 1 && index % (steps.length / repeats) === 0 && (
+              <path
+                d={`M ${start} 4 V ${height - 4}`}
+                stroke="var(--accent)"
+                stroke-dasharray="3 3"
+              />
+            )}
             <rect
-              x={start}
-              y="4"
-              width={transitionWidth}
-              height={height - 8}
-              fill="var(--accent-bg)"
-            />
-          )}
-          <rect
-            x={left + 2}
-            y={center - machineHeight / 2}
-            width={stepWidth - 4}
-            height={machineHeight}
-            rx="4"
-            class="bus-unit-machine"
+              x={left + 2}
+              y={y - machineHeight / 2}
+              width={stepWidth - 4}
+              height={machineHeight}
+              rx="4"
+              class="bus-unit-machine"
+            >
+              <title>{machines[step.row].name}</title>
+            </rect>
+            <text
+              x={left + stepWidth / 2}
+              y={y + 5}
+              text-anchor="middle"
+              class="bus-unit-machine-label"
+            >
+              {machines[step.row].label}
+            </text>
+          </g>
+        );
+      })}
+      {drawBank(false)}
+      {drawBank(true)}
+      {transfers.map(({ from, to, material, rate, offset }, i) => {
+        const vertical = steps[from].y !== steps[to].y;
+        const x = vertical ? machineX(from) + tile * (offset + 0.5) : machineX(from) + stepWidth;
+        const y = machineY(from) + (vertical ? -machineHeight / 2 : (offset - 1) * tile);
+        const label = `${resourceName(data, material)} · ${fmt(rate)}/s directly from ${machines[steps[from].row].name} to ${machines[steps[to].row].name}`;
+        return (
+          <g
+            key={i}
+            transform={`translate(${x} ${y}) rotate(${vertical ? -90 : 0})`}
+            fill={palette.get(material)}
           >
-            <title>{machines[step.row].name}</title>
-          </rect>
-          {bank(step.north, false, start, left, right)}
-          {bank(step.south, true, start, left, right)}
-          <text
-            x={(left + right) / 2}
-            y={center + 5}
-            text-anchor="middle"
-            class="bus-unit-machine-label"
-          >
-            {machines[step.row].label}
-          </text>
-        </g>
-      ))}
+            <title>{label}</title>
+            <path d="M 0 -2 H 8 V -5 L 16 0 L 8 5 V 2 H 0 Z" />
+          </g>
+        );
+      })}
     </svg>
   );
 }

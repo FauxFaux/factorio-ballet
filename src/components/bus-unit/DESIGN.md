@@ -1,11 +1,11 @@
 # Bus unit
 
-A bus unit takes its inputs at the west edge, processes them through a sequence of machines towards
-the east, and returns the cell's outputs to the west. Most belts run east. A layout plan describes
-how machines tap into the bus, put their products onto it, terminate or reuse tracks, and connect to
-westbound output belts. We want to exploit a cell's machine ratios to find a small set of promising
-west-to-east machine orders, then try layout plans against them. We can extend the available plans
-as we encounter new arrangements of machines, belts and inserters.
+A bus unit takes its inputs at the west edge, processes them in blocks of machines along an
+eastbound bus, and returns the cell's outputs to the west. Most belts run east. A layout plan
+describes how machines tap into the bus, put their products onto it, terminate or reuse tracks, and
+connect to westbound output belts. We want to exploit a cell's machine ratios to find a small set of
+promising west-to-east machine orders, then try layout plans against them. We can extend the
+available plans as we encounter new arrangements of machines, belts and inserters.
 
 ## Worked example
 
@@ -184,12 +184,64 @@ throughput budgets and the best orders with a machine-change penalty. Compare th
 at baseline, double and sixfold speed. This exercises the transition from grouping to interleaving
 without requiring a general-purpose geometric router.
 
-## Initial lane sketch implementation
+## Direct insertion and two-row blocks
+
+An order is a production sequence. It still determines whether a prefix has enough material, but it
+does not determine the floor plan. Compare belt-only, adjacent and stacked placements even for the
+same order. Identify machines by their index in the order so that equal recipes and repeated blocks
+can have different connections. Match on utilization-adjusted rates and resource ids.
+
+An adjacent pair can pass a shared product east across a one-tile gap. Transfer the smaller of
+production and demand and put any remainder on the bus. For example, repeat `[I] → [T]` three times
+for three gear and three transport-belt assemblers. Each arrow carries 2 gears/s at 1×. The west
+edge still supplies 18 iron plates/s and receives 12 belts/s. No gear lanes remain. A machine can
+receive from the west and insert to the east.
+
+For three producers followed by two consumers with matching total rates, place this nine-tile block
+(each letter spans one tile of a 3×3 assembler face).
+
+```text
+iron plate →       electronic circuit ←
+ GGG GGG
+ ↑ ↑ ↑ ↑
+WWWWWWWWW
+copper plate →
+```
+
+The lower machines start at x = 0, 3, 6. The upper machines start at 1, 5, four tiles north. The
+outer producers each feed their nearest consumer. The middle one splits equally across the two
+overlapping faces at x = 3 and 5. At 3 cable/s per producer the four transfers carry 3, 1.5, 1.5 and
+3 cable/s. Blocks can repeat or share a bus with ordinary machines. For example, in the worked cell,
+place two other cable machines before the block and carry their 6 cable/s through to the
+advanced-circuit machines.
+
+Subtract each direct rate from both endpoints **before** allocating lanes. Scale transfers and
+residual taps together at each speed. A cut inside a block now counts only belt traffic. The full
+material balance at its boundary is unchanged. Only the outer face of each stacked row can tap
+belts. Reserve each residual material on that side throughout the bus and skip conflicting stacks.
+This conservative rule lets the two rows be processed in production order and drawn independently
+west to east. Count peak lanes where the two banks overlap in space. For example, the first
+electronic-circuit belt can start before the last copper-plate lane ends. Keep lane positions fixed
+inside a block and across a direct gap. A rearrangement there would separate the machines.
+
+Compare the belt lengths along the actual machine spans. An adjacent handoff adds one tile to the
+three-tile machine pitch. A stack spans three machine widths and shares its one-tile vertical gap
+across four transfers. Allow space for the upper bank to change height at a stack boundary. Keep the
+existing penalties for lane moves and crossings. These are conceptual estimates for 3×3 machines.
+The arrows specify required rates, without simulating inserter speeds or stacks.
+
+## Lane sketch implementation
 
 The bus unit now samples up to 384 distinct valid orders with a seeded search. It varies the
 preference for continuing the same recipe and consuming intermediates, tries grouped orders, and
-also tries repeating smaller whole-machine ratios. The UI selects up to four different orders across
-an overall score, baseline cost, higher-speed cost and grouping/repetition objective. Fractional
+also tries repeating smaller whole-machine ratios. Each order has a belt-only candidate. For each
+direct layout type, rank orders by total direct rate and evaluate up to 32 at all speeds. The
+stacked variant greedily takes matching groups of five and tries adjacent insertion elsewhere. At
+each group entrance, prioritize lanes needed by later machines in the group as well as current taps.
+This avoids putting a return belt out of reach just before its first drop.
+
+The UI shows up to four distinct layouts. Start with the best overall score, include each available
+layout type, then consider baseline cost, higher-speed cost and grouping or repetition. Fractional
 counts are rounded up, and the UI reports the average utilization of each affected row. All lane
 flows use the utilization-adjusted rates, scaled by the chosen speed multiplier. The sketch is
 bounded to 120 physical machines and 48 active lanes per direction at a machine.
@@ -201,21 +253,31 @@ physical belt must run in the same direction. The nearest two belts (four lane p
 side are accessible, giving eight possible input positions, with at most four output taps in total.
 New lanes may be assigned to either side; continuing lanes retain their side. The sketch compares
 holding existing lanes in place against rearranging them within their respective sides before a
-machine to prioritize access. Moving continuing tracks reserves 0.75 machine widths, and a reversal
-of their relative order on the same side estimates a crossing requiring extra routing. It also
-penalizes long taps and near-lane drops. Once the lane tracks are placed, singly occupied belt runs
-with an output tap use the far lane throughout. On shared belts the two lanes may be exchanged over
-a continuous run when that removes more near drops and adds no crossings. The final score and
-diagram use these adjusted lane positions.
+machine to prioritize access. Moving continuing tracks reserves three tiles, and a reversal of their
+relative order on the same side estimates a crossing requiring extra routing. It also penalizes long
+taps and near-lane drops. Once the lane tracks are placed, singly occupied belt runs with an output
+tap use the far lane throughout. On shared belts the two lanes may be exchanged over a continuous
+run when that removes more near drops and adds no crossings. The final score and diagram use these
+adjusted lane positions.
 
 The heuristic score at each speed combines three times the peak number of material lanes with
-average per-machine complexity. Both lane placement and final ranking charge 1.6 per belt position,
-0.4 per long tap, 0.7 per near drop, 4 per rearrangement station, 2 per moved lane and 12 per
-crossing. These are relative complexity weights; the depicted rearrangement space is still 0.75
-machine widths. Carrying an extra belt and using a long inserter is therefore much cheaper than
-crossing another track. Access-budget violations cost 100 each and take priority when choosing a
-local lane placement. The overall order score combines the baseline and mean cost at 1×, 1.5×, 2×,
-3× and 6×, with a preference for fewer machine runs and repeated whole-cell blocks. The diagram lets
-the user inspect the lane layout at each multiplier; these are fresh allocations of the same order.
-The model estimates transport and access complexity. Physical inserter throughput, exact belt
-geometry and underground routing remain outside the sketch.
+average per-machine complexity. Lane placement charges 1.6 per belt position. Final ranking weights
+that charge by the length in machine widths along each bank. Other charges are 0.4 per long tap, 0.7
+per near drop, 4 per rearrangement station, 2 per moved lane and 12 per crossing. These are relative
+complexity weights. The depicted rearrangement space is one machine width. Carrying an extra belt
+and using a long inserter is therefore much cheaper than crossing another track. Access-budget
+violations cost 100 each and take priority when choosing a local lane placement. The overall order
+score combines the baseline and mean cost at 1×, 1.5×, 2×, 3× and 6×, with a preference for fewer
+machine runs and repeated whole-cell blocks. The diagram lets the user inspect the lane layout at
+each multiplier with fresh lane allocations for the same placement. The model estimates transport
+and access complexity. Physical inserter throughput, exact belt geometry and underground routing
+remain outside the sketch.
+
+## Sharing a plan
+
+Version 2 of `bus-unit-plan` records the placement kind and the selected speed's geometry. Each step
+in production order has a top-left tile coordinate (`x` east, `y` south) relative to the first lower
+machine. A stacked step's `side` names the bank it can reach. Each direct transfer identifies its
+`from` and `to` step indices, material, rate at that speed and tile offset along the source face,
+zero-based from the west or north. Per-recipe base rates remain gross so the original problem can be
+reconstructed.

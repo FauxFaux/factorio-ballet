@@ -1,6 +1,7 @@
 import type { Solution } from '../../solve/index.ts';
 import type { ResourceId } from '../../types.ts';
 import { estimateBus, type BusEstimate } from './lanes.ts';
+import { placeMachines, type BusPlacement } from './placement.ts';
 
 export const busSpeeds = [1, 1.5, 2, 3, 6] as const;
 const epsilon = 1e-8;
@@ -20,6 +21,7 @@ export interface BusProblem {
 
 export interface BusDesign {
   label: string;
+  placement: BusPlacement;
   order: number[];
   runs: number;
   repeats: number;
@@ -38,25 +40,50 @@ export function searchBus(solution: Solution, beltCapacity: number): BusSearch {
   const orders = sampleOrders(problem);
   if (!orders.length) return { reason: 'No forward machine order was found for these rates.' };
 
-  const candidates = orders.map((order): BusDesign => {
+  const candidates: BusDesign[] = [];
+  const evaluate = (placement: BusPlacement) => {
+    const { order } = placement;
     const runs = 1 + order.filter((row, i) => i > 0 && row !== order[i - 1]).length;
     const repeats = repeatCount(order);
-    const estimates = busSpeeds.map((speed) => estimateBus(problem, order, speed));
+    const estimates = busSpeeds.map((speed) => estimateBus(problem, placement, speed));
     const regularity = (runs / order.length) * 4 - Math.log2(repeats);
     const costs = estimates.map((estimate) => estimate.cost);
-    return {
+    candidates.push({
       label: '',
+      placement,
       order,
       runs,
       repeats,
       estimates,
       score: costs[0] + costs.reduce((sum, cost) => sum + cost, 0) / costs.length + regularity,
-    };
-  });
+    });
+  };
+
+  // Bound the extra multi-speed allocations. Prefer orders with the most
+  // direct traffic, including repeated blocks, then score the shortlist.
+  for (const order of orders) evaluate(placeMachines(problem, order, 'belt'));
+  for (const kind of ['adjacent', 'stacked'] as const) {
+    const options = orders.flatMap((order) => {
+      const placement = placeMachines(problem, order, kind);
+      if (
+        !placement.transfers.length ||
+        (kind === 'stacked' && !placement.machines.some((m) => m.side))
+      )
+        return [];
+      const rate = placement.transfers.reduce((sum, t) => sum + t.rate, 0);
+      return [{ placement, rate }];
+    });
+    for (const { placement } of options.sort((a, b) => b.rate - a.rate).slice(0, 32)) {
+      evaluate(placement);
+    }
+  }
 
   const selected: BusDesign[] = [];
-  const objectives: [string, (design: BusDesign) => number][] = [
+  const objectives: [string, (design: BusDesign) => number, BusPlacement['kind']?][] = [
     ['All-rounder', (design) => design.score],
+    ['Stacked direct insertion', (design) => design.score, 'stacked'],
+    ['Adjacent direct insertion', (design) => design.estimates[0].cost, 'adjacent'],
+    ['Belt-only bus', (design) => design.score, 'belt'],
     ['Compact at current speed', (design) => design.estimates[0].cost],
     ['Higher-speed bus', (design) => design.estimates.slice(1).reduce((sum, e) => sum + e.cost, 0)],
     [
@@ -64,16 +91,21 @@ export function searchBus(solution: Solution, beltCapacity: number): BusSearch {
       (design) => design.runs / design.repeats + design.estimates[0].cost * 0.12,
     ],
   ];
-  for (const [label, objective] of objectives) {
+  for (const [label, objective, kind] of objectives) {
+    if (selected.length === 4) break;
+    if (kind && selected.some((d) => d.placement.kind === kind)) continue;
     const ranked = candidates.toSorted((a, b) => objective(a) - objective(b) || a.score - b.score);
-    const best = ranked.find((candidate) =>
-      selected.every(
-        (other) =>
-          candidate.order !== other.order &&
-          (orderDistance(candidate.order, other.order) >= 0.25 ||
-            Math.abs(candidate.runs - other.runs) >= 2 ||
-            candidate.repeats !== other.repeats),
-      ),
+    const best = ranked.find(
+      (candidate) =>
+        (!kind || candidate.placement.kind === kind) &&
+        selected.every(
+          (other) =>
+            candidate.placement.kind !== other.placement.kind ||
+            (candidate.order !== other.order &&
+              (orderDistance(candidate.order, other.order) >= 0.25 ||
+                Math.abs(candidate.runs - other.runs) >= 2 ||
+                candidate.repeats !== other.repeats)),
+        ),
     );
     if (best) selected.push({ ...best, label });
   }
@@ -110,7 +142,7 @@ function normalize(solution: Solution, beltCapacity: number): BusProblem | strin
   const supply = new Map<ResourceId, number>();
   const returns = new Map<ResourceId, number>();
   for (const material of materials) {
-    if (!material.startsWith('item:')) return 'The linear bus currently supports item-only cells.';
+    if (!material.startsWith('item:')) return 'The bus currently supports item-only cells.';
     const consumed = inputs.reduce(
       (sum, rates, i) => sum + (rates.get(material) ?? 0) * whole[i],
       0,
