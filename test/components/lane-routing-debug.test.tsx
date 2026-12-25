@@ -45,6 +45,22 @@ function Example() {
 describe('LaneRoutingDebug', () => {
   afterEach(cleanup);
 
+  it('solves from the interfaces and restores the previous board', async () => {
+    const user = userEvent.setup();
+    render(<Example />);
+    await user.click(screen.getByRole('button', { name: 'Debug belt lane routing' }));
+    await user.click(screen.getByRole('button', { name: 'Empty tile (-1, 2)' }));
+    await user.click(screen.getByRole('button', { name: 'Sink' }));
+    await user.click(screen.getByRole('button', { name: 'Empty tile (5, 2)' }));
+    await user.click(screen.getByRole('button', { name: 'Solve' }));
+    await screen.findByText(/Minimum width 1 · Cost 1/, {}, { timeout: 5000 });
+    expect(screen.getByText('All sinks satisfied. All source lanes delivered.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sink at (1, 2)' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Restore previous layout' }));
+    expect(screen.getByRole('button', { name: 'Sink at (5, 2)' })).toBeTruthy();
+    expect(screen.getByText('0 of 2 sink lanes satisfied. Layout unsatisfied.')).toBeTruthy();
+  }, 10000);
+
   it('draws consecutive bends as tangent quarter circles with separate inner and outer lanes', () => {
     const entities: LaneRoutingEntity[] = [
       { kind: 'source', x: 0, y: 0, direction: 4, items: { left: 'A', right: 'B' } },

@@ -11,6 +11,7 @@ import {
   type LaneRoutingState,
 } from '../compute/routing/lane-routing.ts';
 import type { State } from '../ts.ts';
+import { LaneRoutingSolve } from './lane-routing-solve.tsx';
 import {
   LaneRoutingDebugGrid,
   laneRoutingColours,
@@ -297,6 +298,13 @@ export function LaneRoutingDebug({
             <button type="submit">Apply grid</button>
           </fieldset>
         </form>
+        <LaneRoutingSolve
+          state={[settings, setSettings]}
+          onReplace={() => {
+            chooseMode('select');
+            setCopyStatus('');
+          }}
+        />
         <div class="lane-routing-toolbar" role="toolbar" aria-label="Belt lane routing tools">
           {(
             [

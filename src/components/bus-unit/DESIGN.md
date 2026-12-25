@@ -311,6 +311,72 @@ the user inspect the lane layout at each multiplier with fresh lane allocations 
 placement. The model estimates transport and access complexity. Physical inserter throughput, exact
 belt geometry and underground routing remain outside the sketch.
 
+## Solving a lane rearrangement
+
+The [belt lane debugger](../lane-routing-debug.tsx) can solve one rearrangement in isolation. The
+bus search and `bus-unit-plan` export still use the sketch's three-column allowance for each
+rearrangement. Some transitions need more space, even with three or fewer belts.
+
+Place eastbound sources at `x = -1` and sinks at `x = width`. These columns sit outside the routing
+area. **Solve** uses only the sources and sinks as constraints and replaces the routing on success.
+In-grid interfaces keep their positions and directions. Each occupied lane carries one full lane of
+one item. Source and sink counts must match for each item, including duplicates, and empty sink
+lanes must stay empty. A bus cut with two partial streams that could share a lane can therefore
+require more space in this model. Machine taps, inserter access and flow rates belong to the
+surrounding bus plan.
+
+### Placement and flow
+
+[`buildLaneModel`](../../compute/routing/lane-routing-model.ts) builds a CP-SAT model for one width.
+A tile can be empty or covered by one placement in any of four directions. Each lane has an input
+and an output port. Active connections preserve the item and each internal port has either one
+incoming and one outgoing connection or neither. This prevents duplication and merging, even for
+identical items. Disconnected cycles can exist in the model but cannot supply a sink or absorb a
+source.
+
+- A single side feed with no belt feeding from behind makes a corner and preserves both lanes. A
+  feed from behind or the opposite side makes it a sideload onto the near lane. Even an empty belt
+  pointing into the junction can change which rule applies.
+- Underground entrances and exits must pair. Reach counts hidden tiles. The model considers aligned
+  pairs shortest first, as in [`buildBeltGraph`](../../bp/belt.ts). Surface belts can cross a
+  tunnel. Only the incoming lane facing the exposed half can sideload onto an endpoint.
+- A filtered splitter occupies two adjacent tiles. Both inputs can feed it at once. The filter
+  selects an output belt by item and preserves left or right lane relative to travel. For example,
+  feeding `AB` and `_D` and filtering out `B` can produce `AD` and `_B` in a single step.
+
+The solver checks the emitted footprints and runs
+[`analyzeLaneRouting`](../../compute/routing/lane-routing.ts) on the resulting entities. It rejects
+shared lanes, stranded or looping source paths and incorrect sink contents. This checks the
+debugger's connectivity rules, without simulating item timing or backpressure.
+
+### Width, cost and limits
+
+[`solveLaneRouting`](../../compute/routing/lane-routing-solver.ts) holds height and underground
+reach fixed. It tries widths in increasing order up to the grid width, moving the east boundary
+sinks with it. The debugger also offers a fixed-width solve. Within a width the provisional cost is
+1 per belt tile, 5 per underground pair and 8 per splitter, plus 1 per used bend and 1 per sideload.
+A bend carrying two lanes costs the same as one carrying a single lane.
+
+The [regression cases](../../../test/compute/routing/lane-routing-solver.test.ts) use height 5 and
+reach 4. Each pair gives the left and right lanes of an eastbound belt, with `_` for an empty lane.
+Rows count from zero at the top. Costs are minima at the narrowest feasible width.
+
+| Sources by row         | Sinks by row           | Width | Cost |
+| ---------------------- | ---------------------- | ----: | ---: |
+| 0 `AB`, 4 `CD`         | 2 `BA`, 4 `CD`         |     2 |   20 |
+| 0 `AB`, 4 `CD`         | 2 `BC`, 3 `AD`         |     4 |   35 |
+| 0 `AB`, 2 `CD`, 4 `EF` | 0 `AD`, 2 `BE`, 4 `CF` |     4 |   42 |
+| 0 `AB`, 2 `C_`, 4 `_D` | 0 `BC`, 2 `AD`, 4 `__` |     4 |   37 |
+
+The default budget is five seconds **per width**. A timeout without a solution advances the search
+and leaves that width unresolved. A wider solution can then be feasible with an unknown minimum
+width. Conversely, a solution at the first width after all smaller widths were ruled out proves
+minimum width even if the cost is still open.
+
+Search time depends on the permutation. With the same height and reach, CP-SAT ruled out widths 1
+through 6 for `AB CD EF` to `FA BC DE` on rows 0, 2 and 4. A 30-second run at width 7 left
+feasibility unknown.
+
 ## Fluid connections
 
 Fluid ingredients and products retain their solved rates for the legend and export. They do not
