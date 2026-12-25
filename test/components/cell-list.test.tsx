@@ -7,6 +7,7 @@ import { useState } from 'preact/hooks';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellList } from '../../src/components/cell-list.tsx';
 import { CellLayoutSurface } from '../../src/components/layout/layout.tsx';
+import type { busPlanJson } from '../../src/components/bus-unit/as-json.ts';
 import { newCell, type Cell } from '../../src/cell.ts';
 import { noChoice } from '../../src/data';
 import type { ResourceId } from '../../src/types.ts';
@@ -97,6 +98,28 @@ describe('CellList', () => {
         .every((button) => button.getAttribute('aria-pressed') === 'false'),
     ).toBe(true);
     expect(within(bus).getAllByText(/cost at 2×/).length).toBe(twoTimes.length);
+
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    const card = within(within(bus).getAllByRole('article')[1]);
+    await user.click(card.getByRole('button', { name: 'Copy as JSON' }));
+    expect(writeText).toHaveBeenCalledOnce();
+    const exported: ReturnType<typeof busPlanJson> = JSON.parse(writeText.mock.calls[0][0]);
+    expect(exported.type).toBe('bus-unit-plan');
+    expect(card.getByText(exported.design.label)).toBeTruthy();
+    expect(exported.plan.speed).toBe(2);
+    expect(exported.machines).toMatchObject([
+      { label: 'C', entry: { recipe: 'copper-cable' }, physicalCount: 2, utilization: 0.75 },
+      { label: 'I', entry: { recipe: 'iron-plate' }, physicalCount: 3, utilization: 1 },
+    ]);
+    expect(Object.keys(exported.baseSupply).length).toBeGreaterThan(0);
+    expect(Object.keys(exported.machines[0].baseInputRates).length).toBeGreaterThan(0);
+    expect(exported.plan.steps.map((step) => step.row)).toEqual(exported.design.order);
+    expect(exported.plan.steps.some((step) => step.north.length + step.south.length > 0)).toBe(
+      true,
+    );
+    expect(exported.speedEstimates.map((summary) => summary.speed)).toEqual([1, 1.5, 2, 3, 6]);
+    expect(card.getByRole('status').textContent).toContain('Copied 2× plan');
+    writeText.mockRestore();
     expect(onCell.mock.lastCall![0].layout).toEqual({ type: 'bus' });
     await user.click(screen.getByRole('button', { name: 'remove bus unit' }));
     expect(screen.queryByRole('region', { name: 'Bus unit' })).toBeNull();

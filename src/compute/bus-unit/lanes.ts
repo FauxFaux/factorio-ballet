@@ -19,6 +19,18 @@ const sides: Side[] = ['north', 'south'];
 // Two accessible belts per side, with four output taps shared across the machine.
 const reachableLanes = 4;
 
+// Moving an established belt is substantially more work than keeping a spare belt
+// position or using a long inserter. Use these weights in both placement and ranking.
+const costWeights = {
+  beltSpan: 1.6,
+  longTap: 0.4,
+  nearDrop: 0.7,
+  rearrangement: 4,
+  laneMove: 2,
+  crossing: 12,
+  outside: 100,
+};
+
 export interface BusLane extends LaneRates {
   side: Side;
   slot: number;
@@ -81,7 +93,7 @@ export function estimateBus(
     overflow: false,
   };
   let previous: BusLane[] = [];
-  let lengthCost = 0;
+  const steps: BusStep[] = [];
   for (const row of order) {
     const nextForward = new Map(forward);
     const nextReturn = new Map(returns);
@@ -98,42 +110,151 @@ export function estimateBus(
       return { ...result, steps: [], cost: 1e5, overflow: true };
     }
     const banks = assignBanks([...east, ...west], previous);
-    const rearrange = banks.relocations > 0;
+    steps.push({
+      row,
+      north: banks.tracks.filter((lane) => lane.side === 'north'),
+      south: banks.tracks.filter((lane) => lane.side === 'south'),
+      rearrange: false,
+    });
+    previous = banks.tracks;
+    for (const [id, rate] of nextForward) forward.set(id, rate);
+    for (const [id, rate] of nextReturn) returns.set(id, rate);
+  }
+  preferFarDrops(steps);
+
+  // Lane orientations are chosen over entire continuous belt runs. Reconnect the cuts
+  // before scoring their resulting slot positions and drawing rearrangements.
+  let previousSlots = new Map<string, number>();
+  let lengthCost = 0;
+  let movedLanes = 0;
+  for (const step of steps) {
+    const tracks = [...step.north, ...step.south];
+    for (const lane of tracks) lane.previous = previousSlots.get(lane.id);
+    const banks = measureBanks(tracks);
+    step.rearrange = banks.relocations > 0;
     result.lanes = Math.max(result.lanes, banks.lanes);
     result.northWidth = Math.max(result.northWidth, banks.northWidth);
     result.southWidth = Math.max(result.southWidth, banks.southWidth);
     result.long += banks.long;
     result.nearDrops += banks.nearDrops;
-    result.relocations += Number(rearrange);
+    result.relocations += Number(step.rearrange);
+    movedLanes += banks.relocations;
     result.crossings += banks.crossings;
     result.outside += banks.outside;
     lengthCost += Math.ceil(banks.northWidth / 2) + Math.ceil(banks.southWidth / 2);
-    if (keepSteps) {
-      result.steps.push({
-        row,
-        north: banks.tracks.filter((lane) => lane.side === 'north'),
-        south: banks.tracks.filter((lane) => lane.side === 'south'),
-        rearrange,
-      });
-    }
-    previous = banks.tracks;
-    for (const [id, rate] of nextForward) forward.set(id, rate);
-    for (const [id, rate] of nextReturn) returns.set(id, rate);
+    previousSlots = new Map(
+      tracks.filter((lane) => lane.after > epsilon).map((lane) => [lane.id, lane.slot]),
+    );
   }
+  if (keepSteps) result.steps = steps;
+
   const count = order.length;
-  // Width, length and extra rearrangement space are in rough assembler-width equivalents.
-  // Beyond-reach taps dominate the score because they need a different physical plan.
+  // Score belt span and routing work together. Beyond-reach taps need a different physical plan.
   result.cost =
     3 * result.lanes +
-    (lengthCost +
-      0.4 * result.long +
-      0.7 * result.nearDrops +
-      0.75 * result.relocations +
-      1.2 * result.crossings +
-      50 * result.outside) /
+    (costWeights.beltSpan * lengthCost +
+      costWeights.longTap * result.long +
+      costWeights.nearDrop * result.nearDrops +
+      costWeights.rearrangement * result.relocations +
+      costWeights.laneMove * movedLanes +
+      costWeights.crossing * result.crossings +
+      costWeights.outside * result.outside) /
       count +
-    (result.outside ? 50 : 0);
+    (result.outside ? costWeights.outside : 0);
   return result;
+}
+
+interface BeltRun {
+  stations: { index: number; belt: number; lanes: BusLane[] }[];
+}
+
+/** A belt's two lanes can be exchanged throughout a continuous run without moving the belt. */
+function preferFarDrops(steps: BusStep[]) {
+  for (const side of sides) {
+    const byStep = steps.map((step) => new Map(step[side].map((lane) => [lane.id, lane])));
+    const runs: BeltRun[] = [];
+    let active = new Map<number, BeltRun>();
+    for (const [index, step] of steps.entries()) {
+      const groups = new Map<number, BusLane[]>();
+      for (const lane of step[side]) {
+        const belt = Math.floor(lane.slot / 2);
+        const group = groups.get(belt);
+        if (group) group.push(lane);
+        else groups.set(belt, [lane]);
+      }
+      const next = new Map<number, BeltRun>();
+      for (const [belt, lanes] of groups) {
+        const previousBelts = lanes.flatMap((lane) =>
+          lane.previous === undefined ? [] : [Math.floor(lane.previous / 2)],
+        );
+        // A whole belt can shift sideways while retaining its lane orientation.
+        const previousBelt = previousBelts.includes(belt)
+          ? belt
+          : previousBelts.length === 2 && previousBelts[0] === previousBelts[1]
+            ? previousBelts[0]
+            : undefined;
+        let run = previousBelt === undefined ? undefined : active.get(previousBelt);
+        if (!run) {
+          run = { stations: [] };
+          runs.push(run);
+        }
+        run.stations.push({ index, belt, lanes });
+        next.set(belt, run);
+      }
+      active = next;
+    }
+
+    for (const run of runs) {
+      const lanes = run.stations.flatMap((station) => station.lanes);
+      const drops = lanes.filter((lane) => lane.tap === 'output');
+      // A singly occupied production or return belt need never switch between lanes.
+      if (run.stations.every((station) => station.lanes.length === 1)) {
+        if (drops.length || lanes.some((lane) => lane.returning)) {
+          for (const lane of lanes) lane.slot |= 1;
+        }
+        continue;
+      }
+      const near = drops.filter((lane) => lane.slot % 2 === 0).length;
+      if (near <= drops.length - near || crossingChange(run, byStep) > 0) continue;
+      for (const lane of lanes) lane.slot ^= 1;
+    }
+  }
+}
+
+/** Swapping the pair only changes relative order where two lanes join or leave that belt. */
+function crossingChange(run: BeltRun, byStep: Map<string, BusLane>[]): number {
+  let change = 0;
+  for (const [stationIndex, { index, lanes }] of run.stations.entries()) {
+    if (lanes.length !== 2) continue;
+    const [a, b] = lanes;
+    for (const offset of [-1, 1]) {
+      const neighbor = byStep[index + offset];
+      const otherA = neighbor?.get(a.id);
+      const otherB = neighbor?.get(b.id);
+      if (!otherA || !otherB) continue;
+      const connected =
+        offset < 0
+          ? a.before > epsilon &&
+            b.before > epsilon &&
+            otherA.after > epsilon &&
+            otherB.after > epsilon
+          : a.after > epsilon &&
+            b.after > epsilon &&
+            otherA.before > epsilon &&
+            otherB.before > epsilon;
+      if (!connected) continue;
+      // Both ends of the same continuing belt run are swapped together,
+      // including when the whole belt changes position.
+      const neighborBelt = run.stations[stationIndex + offset]?.belt;
+      if (
+        Math.floor(otherA.slot / 2) === neighborBelt &&
+        Math.floor(otherB.slot / 2) === neighborBelt
+      )
+        continue;
+      change += (a.slot - b.slot) * (otherA.slot - otherB.slot) < 0 ? -1 : 1;
+    }
+  }
+  return change;
 }
 
 /** Fill each material's lanes in ordinal order; the change on a lane is its machine tap. */
@@ -209,7 +330,7 @@ function assignBanks(lanes: LaneRates[], previous: BusLane[]): Banks {
             tapCost(lane, slot) +
             0.14 * slot +
             0.45 * extraBelts +
-            (prior && prior.slot !== slot ? 0.3 : 0) +
+            (prior && prior.slot !== slot ? costWeights.laneMove : 0) +
             (lane.returning === (side === 'south') ? 0 : 0.02);
           if (!best || cost < best.cost) best = { side, slot, cost };
         }
@@ -221,15 +342,20 @@ function assignBanks(lanes: LaneRates[], previous: BusLane[]): Banks {
     return measureBanks([...occupied.north.values(), ...occupied.south.values()]);
   };
   const candidates = [place(true, false), place(false, false), place(false, true)];
-  return candidates.reduce((best, candidate) => (candidate.cost < best.cost ? candidate : best));
+  return candidates.reduce((best, candidate) =>
+    candidate.outside < best.outside ||
+    (candidate.outside === best.outside && candidate.cost < best.cost)
+      ? candidate
+      : best,
+  );
 }
 
 function tapCost(lane: LaneRates, slot: number): number {
   if (!lane.tap) return 0;
   return (
-    0.4 * Math.floor(slot / 2) +
-    (lane.tap === 'output' && slot % 2 === 0 ? 0.7 : 0) +
-    (slot >= reachableLanes ? 50 : 0)
+    costWeights.longTap * Math.floor(slot / 2) +
+    (lane.tap === 'output' && slot % 2 === 0 ? costWeights.nearDrop : 0) +
+    (slot >= reachableLanes ? costWeights.outside : 0)
   );
 }
 
@@ -259,13 +385,13 @@ function measureBanks(tracks: BusLane[]): Banks {
     }
   }
   const cost =
-    1.6 * (Math.ceil(northWidth / 2) + Math.ceil(southWidth / 2)) +
-    0.4 * long +
-    0.7 * nearDrops +
-    (relocations ? 0.75 : 0) +
-    0.3 * relocations +
-    1.2 * crossings +
-    50 * outside;
+    costWeights.beltSpan * (Math.ceil(northWidth / 2) + Math.ceil(southWidth / 2)) +
+    costWeights.longTap * long +
+    costWeights.nearDrop * nearDrops +
+    (relocations ? costWeights.rearrangement : 0) +
+    costWeights.laneMove * relocations +
+    costWeights.crossing * crossings +
+    costWeights.outside * outside;
   return {
     tracks,
     northWidth,

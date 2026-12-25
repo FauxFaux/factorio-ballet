@@ -11,6 +11,7 @@ import type { Belt, ResourceId } from '../../types.ts';
 import { recipeIconStyle } from '../icon.tsx';
 import { ResourceIcon } from '../resource.tsx';
 import { labelRecipes, type RecipeLabel } from './machine-labels.ts';
+import { busPlanJson } from './as-json.ts';
 
 const colors = [
   '#5ad2cb',
@@ -82,6 +83,8 @@ export function BusUnit({
               speed={speed}
               onSpeedChange={setSpeed}
               machines={machines}
+              entries={entries}
+              belt={belt}
             />
           ))}
           <p class="bus-unit-note">
@@ -103,14 +106,19 @@ function DesignCard({
   speed,
   onSpeedChange,
   machines,
+  entries,
+  belt,
 }: {
   design: BusDesign;
   problem: BusProblem;
   speed: number;
   onSpeedChange: (speed: number) => void;
   machines: readonly RecipeLabel[];
+  entries: readonly CellEntry[];
+  belt: Belt;
 }) {
-  const { data } = useDataset();
+  const { data, id: dataset } = useDataset();
+  const [copyStatus, setCopyStatus] = useState('');
   const estimate = useMemo(
     () => estimateBus(problem, design.order, speed, true),
     [problem, design.order, speed],
@@ -127,6 +135,31 @@ function DesignCard({
           Overall score {fmt(design.score)} · {design.runs} machine runs
           {design.repeats > 1 ? ` · ${design.repeats} identical blocks` : ''}
         </span>
+        <button
+          type="button"
+          class="cell-btn"
+          title={`Copy ${design.label} at ${speed}× as JSON`}
+          onClick={async () => {
+            try {
+              const json = busPlanJson({
+                dataset,
+                entries,
+                machines,
+                belt,
+                problem,
+                design,
+                estimate,
+              });
+              await navigator.clipboard.writeText(JSON.stringify(json));
+              setCopyStatus(`Copied ${speed}× plan!`);
+            } catch {
+              setCopyStatus('Could not copy JSON. Please try again.');
+            }
+          }}
+        >
+          Copy as JSON
+        </button>
+        {copyStatus && <span role="status">{copyStatus}</span>}
       </header>
       <div
         class="bus-unit-speed-summary"

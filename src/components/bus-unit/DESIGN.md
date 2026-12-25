@@ -203,12 +203,19 @@ New lanes may be assigned to either side; continuing lanes retain their side. Th
 holding existing lanes in place against rearranging them within their respective sides before a
 machine to prioritize access. Moving continuing tracks reserves 0.75 machine widths, and a reversal
 of their relative order on the same side estimates a crossing requiring extra routing. It also
-penalizes long taps and near-lane drops.
+penalizes long taps and near-lane drops. Once the lane tracks are placed, singly occupied belt runs
+with an output tap use the far lane throughout. On shared belts the two lanes may be exchanged over
+a continuous run when that removes more near drops and adds no crossings. The final score and
+diagram use these adjusted lane positions.
 
-The heuristic score at each speed combines three times the peak number of material lanes, average
-belt span, and penalties for extra reach, near drops, rearrangements, crossings and access-budget
-violations. Access violations dominate ordinary costs. The overall order score combines the baseline
-and mean cost at 1×, 1.5×, 2×, 3× and 6×, with a preference for fewer machine runs and repeated
-whole-cell blocks. The diagram lets the user inspect the lane layout at each multiplier; these are
-fresh allocations of the same order. The model estimates transport and access complexity. Physical
-inserter throughput, exact belt geometry and underground routing remain outside the sketch.
+The heuristic score at each speed combines three times the peak number of material lanes with
+average per-machine complexity. Both lane placement and final ranking charge 1.6 per belt position,
+0.4 per long tap, 0.7 per near drop, 4 per rearrangement station, 2 per moved lane and 12 per
+crossing. These are relative complexity weights; the depicted rearrangement space is still 0.75
+machine widths. Carrying an extra belt and using a long inserter is therefore much cheaper than
+crossing another track. Access-budget violations cost 100 each and take priority when choosing a
+local lane placement. The overall order score combines the baseline and mean cost at 1×, 1.5×, 2×,
+3× and 6×, with a preference for fewer machine runs and repeated whole-cell blocks. The diagram lets
+the user inspect the lane layout at each multiplier; these are fresh allocations of the same order.
+The model estimates transport and access complexity. Physical inserter throughput, exact belt
+geometry and underground routing remain outside the sketch.
