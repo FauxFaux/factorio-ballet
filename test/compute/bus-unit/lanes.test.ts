@@ -25,7 +25,10 @@ describe('bus lane allocation', () => {
       for (const bank of [step.north, step.south]) {
         for (const lane of bank) {
           const partner = bank.find((other) => other.slot === (lane.slot ^ 1));
-          if (partner) expect(partner.returning).toBe(lane.returning);
+          if (partner) {
+            expect(partner.returning).toBe(lane.returning);
+            if (lane.tap && partner.tap) expect(partner.tap).toBe(lane.tap);
+          }
         }
       }
       const taps = [...step.north, ...step.south].filter((lane) => lane.tap === 'input');
@@ -38,6 +41,82 @@ describe('bus lane allocation', () => {
     for (const lane of [...second.north, ...second.south]) {
       const previous = prior.find((track) => track.id === lane.id);
       expect(previous).toMatchObject({ side: lane.side, slot: lane.previous, after: lane.before });
+    }
+  });
+
+  it('separates battery and copper cable production from ingredient taps in repeated turret blocks', () => {
+    const problem: BusProblem = {
+      counts: [4, 4, 8, 2],
+      inputs: [
+        new Map([
+          ['item:electronic-circuit', 0.7],
+          ['item:battery', 0.42],
+          ['item:kr-quartz', 0.175],
+          ['item:steel-plate', 0.525],
+        ]),
+        new Map([
+          ['item:wood', 0.324074074074074],
+          ['item:iron-plate', 0.324074074074074],
+          ['item:copper-cable', 1.296296296296296],
+        ]),
+        new Map([
+          ['fluid:sulfuric-acid', 3.75],
+          ['item:iron-plate', 0.1875],
+          ['item:copper-plate', 0.1875],
+        ]),
+        new Map([['item:copper-plate', 1.2002743484224963]]),
+      ],
+      outputs: [
+        new Map([['item:laser-turret', 0.035]]),
+        new Map([['item:electronic-circuit', 0.7]]),
+        new Map([['item:battery', 0.21]]),
+        new Map([['item:copper-cable', 2.592592592592592]]),
+      ],
+      supply: new Map([
+        ['fluid:sulfuric-acid', 30],
+        ['item:kr-quartz', 0.7],
+        ['item:steel-plate', 2.1],
+        ['item:wood', 1.296296296296296],
+        ['item:iron-plate', 2.796296296296296],
+        ['item:copper-plate', 3.900548696844992],
+      ]),
+      returns: new Map([['item:laser-turret', 0.14]]),
+      utilizations: [1, 0.96, 0.88, 0.89],
+      fluidLayouts: [
+        [],
+        [],
+        [
+          {
+            direction: 'south',
+            fluidTaps: [
+              {
+                material: 'fluid:sulfuric-acid',
+                flow: 'input',
+                rate: 3.75,
+                side: 'south',
+                offset: 2,
+                boxIndex: 0,
+              },
+            ],
+          },
+        ],
+        [],
+      ],
+      laneCapacity: 15,
+    };
+    const block = [2, 2, 2, 2, 3, 1, 1, 0, 0];
+    for (const speed of [1, 1.5, 2, 3, 6]) {
+      const estimate = estimateBus(problem, [...block, ...block], speed, true);
+      expect(estimate.overflow).toBe(false);
+      expect(estimate.steps).toHaveLength(18);
+      for (const step of estimate.steps) {
+        for (const bank of [step.north, step.south]) {
+          for (const lane of bank) {
+            const partner = bank.find((other) => other.slot === (lane.slot ^ 1));
+            if (lane.tap && partner?.tap) expect(partner.tap).toBe(lane.tap);
+          }
+        }
+      }
     }
   });
 
@@ -80,11 +159,10 @@ describe('bus lane allocation', () => {
         for (const step of estimate.steps) {
           const tracks = [...step.north, ...step.south];
           for (const lane of tracks) {
-            if (lane.tap === 'output' && lane.slot % 2 === 0) {
-              expect(
-                tracks.some((other) => other.side === lane.side && other.slot === lane.slot + 1),
-              ).toBe(true);
-            }
+            const partner = tracks.find(
+              (other) => other.side === lane.side && other.slot === (lane.slot ^ 1),
+            );
+            if (lane.tap && partner?.tap) expect(partner.tap).toBe(lane.tap);
             if (speed < 6 && lane.material === 'item:advanced-circuit') {
               expect(lane.slot % 2).toBe(1);
             }
@@ -100,7 +178,7 @@ describe('bus lane allocation', () => {
     expect(estimateBus(problem, grouped, 6).nearDrops).toBeGreaterThan(0);
   });
 
-  it('keeps an engine-unit belt in place when the turret can use a long inserter', () => {
+  it('separates input and output taps for the flamethrower turret cell', () => {
     // The solved flamethrower turret cell from the shared bus plan.
     const problem: BusProblem = {
       counts: [1, 2, 1, 1],
@@ -137,19 +215,22 @@ describe('bus lane allocation', () => {
     for (const speed of [1, 1.5, 2, 3, 6]) {
       const estimate = estimateBus(problem, [3, 2, 1, 1, 0], speed, true);
       expect(estimate.outside).toBe(0);
-      expect(estimate.relocations).toBe(0);
-      expect(estimate.crossings).toBe(0);
+      for (const step of estimate.steps) {
+        for (const bank of [step.north, step.south]) {
+          for (const lane of bank) {
+            const partner = bank.find((other) => other.slot === (lane.slot ^ 1));
+            if (lane.tap && partner?.tap) expect(partner.tap).toBe(lane.tap);
+          }
+        }
+      }
       const engines = estimate.steps.flatMap((step) =>
         [...step.north, ...step.south].filter((lane) => lane.material === 'item:engine-unit'),
       );
       expect(engines).toHaveLength(3);
       const first = engines[0];
-      expect(first.slot).toBeGreaterThanOrEqual(2);
       expect(engines.at(-1)).toMatchObject({
         tap: 'input',
         side: first.side,
-        slot: first.slot,
-        previous: first.slot,
       });
     }
   });

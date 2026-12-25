@@ -280,16 +280,17 @@ physical machines and 48 active lanes per direction at a machine.
 Each material is allocated dedicated half-belts, filled in ordinal order at each machine. The
 difference in rate across a machine is the tap on that lane. Both sides of the machine can carry
 eastbound ingredients and intermediates as well as westbound terminal products. Both lanes of a
-physical belt must run in the same direction. The nearest two belts (four lane positions) on each
-side are accessible, giving eight possible input positions, with at most four output taps in total.
-New lanes may be assigned to either side; continuing lanes retain their side. The sketch compares
-holding existing lanes in place against rearranging them within their respective sides before a
-machine to prioritize access. Moving continuing tracks reserves three tiles, and a reversal of their
-relative order on the same side estimates a crossing requiring extra routing. It also penalizes long
-taps and near-lane drops. Once the lane tracks are placed, singly occupied belt runs with an output
-tap use the far lane throughout. On shared belts the two lanes may be exchanged over a continuous
-run when that removes more near drops and adds no crossings. The final score and diagram use these
-adjusted lane positions.
+physical belt must run in the same direction. At each machine, a physical belt may have input taps
+or output taps, but cannot have both. The nearest two belts (four lane positions) on each side are
+accessible, giving eight possible input positions, with at most four output taps in total. New lanes
+may be assigned to either side; continuing lanes retain their side. The sketch compares holding
+existing lanes in place against rearranging them within their respective sides before a machine to
+prioritize access. Moving continuing tracks reserves three tiles, and a reversal of their relative
+order on the same side estimates a crossing requiring extra routing. It also penalizes long taps and
+near-lane drops. Once the lane tracks are placed, singly occupied belt runs with an output tap use
+the far lane throughout. On shared belts the two lanes may be exchanged over a continuous run when
+that removes more near drops and adds no crossings. The final score and diagram use these adjusted
+lane positions.
 
 The heuristic score at each speed combines three times the peak number of material lanes with
 average per-machine complexity. Lane placement charges 1.6 per belt position. Final ranking weights

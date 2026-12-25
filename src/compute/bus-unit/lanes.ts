@@ -153,6 +153,7 @@ export function estimateBus(
       upcomingTaps(demands, placement, i),
       faceLimits(machine),
     );
+    if (!banks) return { ...result, transfers: [], cost: 1e5, overflow: true };
     steps.push({
       row,
       x: machine.x,
@@ -410,7 +411,7 @@ function assignBanks(
   locked: boolean,
   upcoming?: Map<string, LaneRates>,
   limits?: Record<Side, number>,
-): Banks {
+): Banks | undefined {
   const access = (lane: LaneRates) => (lane.tap ? lane : (upcoming?.get(lane.id) ?? lane));
   const old = new Map(
     previous.filter((lane) => lane.after > epsilon).map((lane) => [lane.id, lane]),
@@ -431,6 +432,12 @@ function assignBanks(
       });
       return false;
     });
+    for (const side of sides) {
+      for (const lane of occupied[side].values()) {
+        const partner = occupied[side].get(lane.slot ^ 1);
+        if (partner && incompatibleTaps(lane, partner)) return undefined;
+      }
+    }
     const priority = (lane: LaneRates) =>
       access(lane).tap === undefined ? 2 : (access(lane).tap === 'input') === inputFirst ? 0 : 1;
     waiting.sort(
@@ -453,7 +460,13 @@ function assignBanks(
         for (let slot = 0; slot < Math.max(width, lanes.length) + 2; slot++) {
           if (slots.has(slot)) continue;
           const partner = slots.get(slot ^ 1);
-          if (partner && partner.returning !== lane.returning) continue;
+          if (
+            partner &&
+            (partner.returning !== lane.returning ||
+              incompatibleTaps(lane, partner) ||
+              incompatibleTaps(access(lane), access(partner)))
+          )
+            continue;
           const extraBelts = Math.ceil(Math.max(width, slot + 1) / 2) - Math.ceil(width / 2);
           const cost =
             tapCost(access(lane), slot) +
@@ -480,13 +493,19 @@ function assignBanks(
     return banks;
   };
   if (locked) return place(true, false);
-  const candidates = [place(true, false), place(false, false), place(false, true)];
+  const candidates = [place(true, false), place(false, false), place(false, true)].filter(
+    (candidate) => candidate !== undefined,
+  );
   return candidates.reduce((best, candidate) =>
     candidate.outside < best.outside ||
     (candidate.outside === best.outside && candidate.cost < best.cost)
       ? candidate
       : best,
   );
+}
+
+function incompatibleTaps(a: LaneRates, b: LaneRates): boolean {
+  return a.tap !== undefined && b.tap !== undefined && a.tap !== b.tap;
 }
 
 function tapCost(lane: LaneRates, slot: number): number {
