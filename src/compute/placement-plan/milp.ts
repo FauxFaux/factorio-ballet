@@ -216,6 +216,16 @@ function validateProblem(problem: SplitProblem) {
 /** Joint continuous workloads + discrete stack capacity, support and belt count.
  * Slots bound topology size; no independently enumerated workload partitions are used. */
 export function solveSplits(highs: Highs, problem: SplitProblem, options: SplitOptions = {}) {
+  const result = solveSplitsOnce(highs, problem, options);
+  if (result) return result;
+  // HiGHS can return the warm-start vector with an improved objective. Retry cold
+  // if independent scoring detects an inconsistent seeded incumbent.
+  const retry = solveSplitsOnce(highs, problem, { ...options, seed: undefined });
+  if (!retry) throw new Error('Missing unseeded split result');
+  return retry;
+}
+
+function solveSplitsOnce(highs: Highs, problem: SplitProblem, options: SplitOptions) {
   validateProblem(problem);
   const beltCapacity = options.beltCapacity ?? 60;
   const extraSlots = options.extraSlots ?? 0;
@@ -693,8 +703,10 @@ export function solveSplits(highs: Highs, problem: SplitProblem, options: SplitO
     };
     const scored = scoreSplit(problem, candidate, beltCapacity, weights);
     const solverScore = model.getObjectiveValue() - weights.extraBuilding * baseline;
-    if (Math.abs(scored.score - solverScore) > 1e-4)
+    if (Math.abs(scored.score - solverScore) > 1e-4) {
+      if (options.seed) return undefined;
       throw new Error(`Score mismatch: ${scored.score} vs ${solverScore}`);
+    }
     return {
       diagnostics: {
         ...diagnostics,

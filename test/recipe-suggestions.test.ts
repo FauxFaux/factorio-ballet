@@ -216,9 +216,17 @@ describe('free input suggestions', () => {
   });
 
   it('puts a free chain ahead of ordinary ways to supply the same cell input', () => {
-    const paths = suggestedRecipePaths(defaultDataset.data, defaultDataset.suggestionPlans, '', {
-      entries: [{ recipe: 'angels-water-gas-shift-1' }],
-    });
+    const paths = suggestedRecipePaths(
+      defaultDataset.data,
+      defaultDataset.suggestionPlans,
+      '',
+      {
+        entries: [{ recipe: 'angels-water-gas-shift-1' }],
+      },
+      undefined,
+      undefined,
+      1,
+    );
     const steam = paths.find(
       (path) =>
         path.kind === 'input' &&
@@ -282,9 +290,17 @@ describe('few-recipe interface suggestions', () => {
   });
 
   it('extends competing producers with their free upstream inputs before scoring them', () => {
-    const paths = suggestedRecipePaths(defaultDataset.data, defaultDataset.suggestionPlans, '', {
-      entries: [{ recipe: 'angels-gas-carbon-monoxide' }],
-    });
+    const paths = suggestedRecipePaths(
+      defaultDataset.data,
+      defaultDataset.suggestionPlans,
+      'makes:item:angels-solid-carbon',
+      {
+        entries: [{ recipe: 'angels-gas-carbon-monoxide' }],
+      },
+      undefined,
+      undefined,
+      1,
+    );
     const carbonPlans = paths.filter(
       (path) => path.kind === 'input' && path.resource === 'item:angels-solid-carbon',
     );
