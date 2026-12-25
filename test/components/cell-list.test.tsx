@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, screen } from '@testing-library/preact';
+import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import { render } from '../render-with-dataset.tsx';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'preact/hooks';
@@ -63,7 +63,7 @@ describe('CellList', () => {
     expect(onCell.mock.lastCall![0].layout).toBeUndefined();
   });
 
-  it('shows bus unit lane sketches for a whole-machine cell and changes their speed', async () => {
+  it('shows bus unit lane sketches with rounded-up machine counts and changes their speed', async () => {
     const user = userEvent.setup();
     const onCell = vi.fn();
     render(
@@ -79,14 +79,24 @@ describe('CellList', () => {
     );
     await user.click(screen.getByRole('button', { name: '+ bus unit' }));
     const bus = screen.getByRole('region', { name: 'Bus unit' });
-    expect(bus.textContent).toContain('Machine counts scaled by 2×');
-    expect(bus.textContent).toContain('Copper wire × 3');
-    expect(bus.textContent).toContain('Iron plate × 6');
+    expect(bus.textContent).toContain('Machine counts rounded up');
+    expect(bus.textContent).toContain('Copper wire × 2 (75% utilization)');
+    expect(bus.textContent).toContain('Iron plate × 3');
+    expect(screen.getAllByText('C').length).toBeGreaterThan(1);
+    expect(screen.getAllByText('I').length).toBeGreaterThan(1);
     expect(
       screen.getAllByRole('img', { name: /Machines with forward ingredient lanes/ }).length,
     ).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: '2×' }));
-    expect(screen.getByRole('button', { name: '2×' }).getAttribute('aria-pressed')).toBe('true');
+    const twoTimes = within(bus).getAllByRole('button', { name: /^2×/ });
+    expect(twoTimes.length).toBeGreaterThan(1);
+    await user.click(twoTimes[1]);
+    expect(twoTimes.every((button) => button.getAttribute('aria-pressed') === 'true')).toBe(true);
+    expect(
+      within(bus)
+        .getAllByRole('button', { name: /^1×/ })
+        .every((button) => button.getAttribute('aria-pressed') === 'false'),
+    ).toBe(true);
+    expect(within(bus).getAllByText(/cost at 2×/).length).toBe(twoTimes.length);
     expect(onCell.mock.lastCall![0].layout).toEqual({ type: 'bus' });
     await user.click(screen.getByRole('button', { name: 'remove bus unit' }));
     expect(screen.queryByRole('region', { name: 'Bus unit' })).toBeNull();

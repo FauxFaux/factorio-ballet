@@ -23,20 +23,6 @@
   color: var(--text-h);
 }
 
-.bus-unit-speeds {
-  display: flex;
-  margin-left: auto;
-  flex-wrap: wrap;
-  gap: 0.2rem;
-}
-
-.bus-unit-speeds [aria-pressed="true"],
-.bus-unit-speed-active {
-  background: var(--accent-bg);
-  color: var(--text-h);
-  border: 1px solid var(--accent-border);
-}
-
 .bus-unit-card {
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -55,10 +41,21 @@
   gap: 0.25rem;
 }
 
-.bus-unit-speed-summary > span {
+.bus-unit-speed-summary > button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--border);
   border-radius: 4px;
+}
+
+.bus-unit-speed-summary > button:hover,
+.bus-unit-speed-summary > button[aria-pressed="true"] {
+  background: var(--accent-bg);
+  color: var(--text-h);
+  border-color: var(--accent-border);
 }
 
 .bus-unit-warning {

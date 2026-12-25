@@ -2,12 +2,7 @@ import './bus-unit.css';
 import { useMemo, useState } from 'preact/hooks';
 import type { CellEntry } from '../../cell.ts';
 import { estimateBus, type BusEstimate, type BusLane } from '../../compute/bus-unit/lanes.ts';
-import {
-  busSpeeds,
-  searchBus,
-  type BusDesign,
-  type BusProblem,
-} from '../../compute/bus-unit/search.ts';
+import { searchBus, type BusDesign, type BusProblem } from '../../compute/bus-unit/search.ts';
 import { recipeName, resourceName } from '../../data/index.ts';
 import { useDataset } from '../../dataset/context.tsx';
 import type { Solution } from '../../solve/index.ts';
@@ -15,6 +10,7 @@ import { fmt } from '../../ts.ts';
 import type { Belt, ResourceId } from '../../types.ts';
 import { recipeIconStyle } from '../icon.tsx';
 import { ResourceIcon } from '../resource.tsx';
+import { labelRecipes, type RecipeLabel } from './machine-labels.ts';
 
 const colors = [
   '#5ad2cb',
@@ -26,7 +22,6 @@ const colors = [
   '#f7df79',
   '#88bde6',
 ];
-const machineLabel = (row: number) => (row < 26 ? String.fromCharCode(65 + row) : `M${row + 1}`);
 
 export function BusUnit({
   entries,
@@ -38,6 +33,7 @@ export function BusUnit({
   belt: Belt;
 }) {
   const { data, iconMap } = useDataset();
+  const machines = labelRecipes(entries.map((entry) => recipeName(data, entry.recipe)));
   const result = useMemo(
     () => searchBus(solution, belt.itemsPerSecond),
     [solution, belt.itemsPerSecond],
@@ -55,42 +51,25 @@ export function BusUnit({
               {result.sampled} distinct orders · {belt.human ?? 'Belt'} ·{' '}
               {fmt(belt.itemsPerSecond / 2)}/s per lane
             </span>
-            <div
-              class="bus-unit-speeds"
-              role="group"
-              aria-label="Machine performance for all sketches"
-            >
-              {busSpeeds.map((value) => (
-                <button
-                  type="button"
-                  class="cell-btn"
-                  key={value}
-                  aria-pressed={speed === value}
-                  onClick={() => setSpeed(value)}
-                >
-                  {value}×
-                </button>
-              ))}
-            </div>
           </header>
-          {result.problem.multiplier !== 1 && (
-            <p>
-              Machine counts scaled by {result.problem.multiplier}× to form a whole-machine cell.
-            </p>
+          {result.problem.utilizations.some((utilization) => utilization < 1 - 1e-8) && (
+            <p>Machine counts rounded up. Belt rates use the original solved throughput.</p>
           )}
           <div class="bus-unit-legend">
             {entries.map((entry, row) => {
               const recipe = data.recipes[entry.recipe];
+              const utilization = result.problem.utilizations[row];
               return (
                 <span class="bus-unit-machine-key" key={row}>
-                  <b>{machineLabel(row)}</b>
+                  <b>{machines[row].label}</b>
                   {recipe && (
                     <span
                       class="bus-unit-recipe-icon"
                       style={recipeIconStyle(iconMap, entry.recipe, recipe)}
                     />
                   )}
-                  {recipeName(data, entry.recipe)} × {result.problem.counts[row]}
+                  {machines[row].name} × {result.problem.counts[row]}
+                  {utilization < 1 - 1e-8 ? ` (${fmt(utilization * 100)}% utilization)` : ''}
                 </span>
               );
             })}
@@ -101,7 +80,8 @@ export function BusUnit({
               design={design}
               problem={result.problem}
               speed={speed}
-              entries={entries}
+              onSpeedChange={setSpeed}
+              machines={machines}
             />
           ))}
           <p class="bus-unit-note">
@@ -121,12 +101,14 @@ function DesignCard({
   design,
   problem,
   speed,
-  entries,
+  onSpeedChange,
+  machines,
 }: {
   design: BusDesign;
   problem: BusProblem;
   speed: number;
-  entries: readonly CellEntry[];
+  onSpeedChange: (speed: number) => void;
+  machines: readonly RecipeLabel[];
 }) {
   const { data } = useDataset();
   const estimate = useMemo(
@@ -146,11 +128,17 @@ function DesignCard({
           {design.repeats > 1 ? ` · ${design.repeats} identical blocks` : ''}
         </span>
       </header>
-      <div class="bus-unit-speed-summary">
+      <div
+        class="bus-unit-speed-summary"
+        role="group"
+        aria-label={`Machine performance for ${design.label}`}
+      >
         {design.estimates.map((e) => (
-          <span
+          <button
+            type="button"
             key={e.speed}
-            class={e.speed === speed ? 'bus-unit-speed-active' : ''}
+            aria-pressed={e.speed === speed}
+            onClick={() => onSpeedChange(e.speed)}
             title={
               e.overflow
                 ? 'Beyond sketch size'
@@ -163,7 +151,7 @@ function DesignCard({
                 {e.outside ? ' ⚠' : ' ✓'}
               </span>
             )}
-          </span>
+          </button>
         ))}
       </div>
       {!estimate.overflow && (
@@ -203,7 +191,7 @@ function DesignCard({
             <BusDiagram
               estimate={estimate}
               palette={palette}
-              entries={entries}
+              machines={machines}
               laneCapacity={problem.laneCapacity}
               repeats={design.repeats}
             />
@@ -237,13 +225,13 @@ const padding = 14;
 function BusDiagram({
   estimate,
   palette,
-  entries,
+  machines,
   laneCapacity,
   repeats,
 }: {
   estimate: BusEstimate;
   palette: Map<ResourceId, string>;
-  entries: readonly CellEntry[];
+  machines: readonly RecipeLabel[];
   laneCapacity: number;
   repeats: number;
 }) {
@@ -384,7 +372,7 @@ function BusDiagram({
             rx="4"
             class="bus-unit-machine"
           >
-            <title>{recipeName(data, entries[step.row].recipe)}</title>
+            <title>{machines[step.row].name}</title>
           </rect>
           {bank(step.north, false, start, left, right)}
           {bank(step.south, true, start, left, right)}
@@ -394,7 +382,7 @@ function BusDiagram({
             text-anchor="middle"
             class="bus-unit-machine-label"
           >
-            {machineLabel(step.row)}
+            {machines[step.row].label}
           </text>
         </g>
       ))}

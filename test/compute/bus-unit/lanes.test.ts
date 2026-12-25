@@ -12,7 +12,7 @@ describe('bus lane allocation', () => {
       outputs: [new Map([['item:product', 1]])],
       supply: new Map(ingredients.map((id) => [id, 2])),
       returns: new Map([['item:product', 2]]),
-      multiplier: 1,
+      utilizations: [1],
       laneCapacity: 7.5,
     };
     const result = estimateBus(problem, [0, 0], 1, true);

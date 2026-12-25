@@ -96,11 +96,12 @@ for `W:A` on cable. For resources with several producers or consumers, use the m
 across all of them. The exported `layoutOptions` describe existing kernel sizes and column
 capacities. Bus-unit plans will have their own geometry and insertion constraints.
 
-Initially assume a complete solution with positive integral counts (allowing for floating-point
-noise), an acyclic recipe dependency graph, item-only recipes and only forward transport for
-internal resources. Fractional counts need an explicit utilization or rescaling policy before
-ordering physical machines. Cyclic recipes, returned catalysts and internal westbound transport need
-extensions to the flow model.
+Initially assume a complete solution with positive counts, an acyclic recipe dependency graph,
+item-only recipes and only forward transport for internal resources. Round each solved count up
+(allowing for floating-point noise) and distribute each row's actual input and output rates evenly
+across its physical machines. This gives each machine in a row utilization equal to the solved count
+divided by the rounded count and preserves the original cell throughput. Cyclic recipes, returned
+catalysts and internal westbound transport need extensions to the flow model.
 
 ## Searching machine orders
 
@@ -189,8 +190,9 @@ The bus unit now samples up to 384 distinct valid orders with a seeded search. I
 preference for continuing the same recipe and consuming intermediates, tries grouped orders, and
 also tries repeating smaller whole-machine ratios. The UI selects up to four different orders across
 an overall score, baseline cost, higher-speed cost and grouping/repetition objective. Fractional
-counts are scaled by an exact small integer multiple (up to 24), which the UI reports. The sketch is
-bounded to 120 machines and 48 active lanes per direction at a machine.
+counts are rounded up, and the UI reports the average utilization of each affected row. All lane
+flows use the utilization-adjusted rates, scaled by the chosen speed multiplier. The sketch is
+bounded to 120 physical machines and 48 active lanes per direction at a machine.
 
 Each material is allocated dedicated half-belts, filled in ordinal order at each machine. The
 difference in rate across a machine is the tap on that lane. Both sides of the machine can carry

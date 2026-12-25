@@ -14,7 +14,7 @@ export interface BusProblem {
   outputs: Map<ResourceId, number>[];
   supply: Map<ResourceId, number>;
   returns: Map<ResourceId, number>;
-  multiplier: number;
+  utilizations: number[];
   laneCapacity: number;
 }
 
@@ -88,27 +88,21 @@ function normalize(solution: Solution, beltCapacity: number): BusProblem | strin
   if (counts.some((count) => !Number.isFinite(count) || count <= 0)) {
     return 'The bus needs positive machine counts.';
   }
-  // Scale fractional ratios into a whole-machine cell when a small exact multiple exists.
-  let multiplier = 1;
-  while (
-    multiplier <= 24 &&
-    counts.some((count) => Math.abs(count * multiplier - Math.round(count * multiplier)) > epsilon)
-  ) {
-    multiplier++;
-  }
-  if (multiplier > 24) return 'Choose machine counts with a small whole-machine ratio.';
-  const whole = counts.map((count) => Math.round(count * multiplier));
+  // Distribute each solved row's throughput evenly across its physical machines.
+  const whole = counts.map((count) => Math.max(1, Math.ceil(count - epsilon)));
+  const utilizations = counts.map((count, row) => count / whole[row]);
   if (whole.reduce((sum, count) => sum + count, 0) > maxMachines) {
     return `The sketch search supports up to ${maxMachines} machines at a time.`;
   }
-  if (whole.some((count) => count <= 0)) return 'The bus needs at least one of each machine.';
 
-  const inputs = solution.inputRates.map(
-    (rates) => new Map([...rates].filter(([, rate]) => rate > epsilon)),
-  );
-  const outputs = solution.outputRates.map(
-    (rates) => new Map([...rates].filter(([, rate]) => rate > epsilon)),
-  );
+  const utilizedRates = (rates: Map<ResourceId, number>, row: number) =>
+    new Map(
+      [...rates]
+        .filter(([, rate]) => rate > epsilon)
+        .map(([id, rate]) => [id, rate * utilizations[row]]),
+    );
+  const inputs = solution.inputRates.map(utilizedRates);
+  const outputs = solution.outputRates.map(utilizedRates);
   if (inputs.some((rates, row) => [...rates.keys()].some((id) => outputs[row].has(id)))) {
     return 'Returned ingredients need a separate local route.';
   }
@@ -152,7 +146,7 @@ function normalize(solution: Solution, beltCapacity: number): BusProblem | strin
     outputs,
     supply,
     returns,
-    multiplier,
+    utilizations,
     laneCapacity: beltCapacity / 2,
   };
 }
