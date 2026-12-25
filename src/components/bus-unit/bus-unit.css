@@ -1,0 +1,130 @@
+.bus-unit {
+  margin-top: 0.75rem;
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+  font-size: 0.83rem;
+}
+
+.bus-unit-header,
+.bus-unit-card-head,
+.bus-unit-speed-summary,
+.bus-unit-metrics,
+.bus-unit-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+}
+
+.bus-unit-header strong,
+.bus-unit-card-head strong,
+.bus-unit-metrics b {
+  color: var(--text-h);
+}
+
+.bus-unit-speeds {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.bus-unit-speeds [aria-pressed="true"],
+.bus-unit-speed-active {
+  background: var(--accent-bg);
+  color: var(--text-h);
+  border: 1px solid var(--accent-border);
+}
+
+.bus-unit-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 0.6rem 0;
+  padding: 0.45rem 0.65rem;
+  background: var(--bg);
+  min-width: 0;
+}
+
+.bus-unit-card-head {
+  justify-content: space-between;
+}
+
+.bus-unit-speed-summary {
+  margin: 0.35rem 0;
+  gap: 0.25rem;
+}
+
+.bus-unit-speed-summary > span {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.bus-unit-warning {
+  color: #f2b36b;
+}
+
+.bus-unit-ok {
+  color: #9acb8c;
+}
+
+.bus-unit-metrics,
+.bus-unit-note,
+.bus-unit-materials {
+  font-size: 0.75rem;
+}
+
+.bus-unit-legend {
+  margin-top: 0.4rem;
+}
+
+.bus-unit-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.bus-unit-recipe-icon {
+  display: inline-block;
+  height: 1.7778rem;
+  width: 1.7778rem;
+  flex-shrink: 0;
+}
+
+.bus-unit-materials i {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+}
+
+.bus-unit-scroll {
+  overflow-x: auto;
+  margin-top: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--code-bg);
+}
+
+.bus-unit-diagram {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
+.bus-unit-machine {
+  fill: var(--bg);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.bus-unit-machine-label {
+  font: bold 13px var(--mono);
+  fill: var(--text-h);
+}
+
+.bus-unit-direction {
+  font: 10px var(--mono);
+  fill: var(--text);
+}

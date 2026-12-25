@@ -63,15 +63,15 @@ describe('CellList', () => {
     expect(onCell.mock.lastCall![0].layout).toBeUndefined();
   });
 
-  it('shows bus unit recipes in cell order with rounded assembler counts', async () => {
+  it('shows bus unit lane sketches for a whole-machine cell and changes their speed', async () => {
     const user = userEvent.setup();
     const onCell = vi.fn();
     render(
       <CellListExample
         cell={{
           entries: [
-            { recipe: 'copper-cable', count: 2.1 },
-            { recipe: 'iron-plate', count: 4.2 },
+            { recipe: 'copper-cable', count: 1.5 },
+            { recipe: 'iron-plate', count: 3 },
           ],
         }}
         onCell={onCell}
@@ -79,10 +79,14 @@ describe('CellList', () => {
     );
     await user.click(screen.getByRole('button', { name: '+ bus unit' }));
     const bus = screen.getByRole('region', { name: 'Bus unit' });
-    expect(Array.from(bus.querySelectorAll('li'), (item) => item.textContent)).toEqual([
-      'Copper wire × 3',
-      'Iron plate × 5',
-    ]);
+    expect(bus.textContent).toContain('Machine counts scaled by 2×');
+    expect(bus.textContent).toContain('Copper wire × 3');
+    expect(bus.textContent).toContain('Iron plate × 6');
+    expect(
+      screen.getAllByRole('img', { name: /Machines with forward ingredient lanes/ }).length,
+    ).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: '2×' }));
+    expect(screen.getByRole('button', { name: '2×' }).getAttribute('aria-pressed')).toBe('true');
     expect(onCell.mock.lastCall![0].layout).toEqual({ type: 'bus' });
     await user.click(screen.getByRole('button', { name: 'remove bus unit' }));
     expect(screen.queryByRole('region', { name: 'Bus unit' })).toBeNull();

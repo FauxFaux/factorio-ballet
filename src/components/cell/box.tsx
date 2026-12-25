@@ -416,7 +416,7 @@ export function CellBox({
         />
       ) : null}
       {cell.layout?.type === 'bus' ? (
-        <BusUnit entries={cell.entries} counts={solution.counts} />
+        <BusUnit entries={cell.entries} solution={solution} belt={chosen.belt} />
       ) : cell.layout?.type === 'bobs' ? (
         <BobsLayoutSurface
           cell={cell}

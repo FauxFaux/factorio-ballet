@@ -182,3 +182,31 @@ For a first implementation, generate the grouped order, the lowest-cost orders u
 throughput budgets and the best orders with a machine-change penalty. Compare them using the example
 at baseline, double and sixfold speed. This exercises the transition from grouping to interleaving
 without requiring a general-purpose geometric router.
+
+## Initial lane sketch implementation
+
+The bus unit now samples up to 384 distinct valid orders with a seeded search. It varies the
+preference for continuing the same recipe and consuming intermediates, tries grouped orders, and
+also tries repeating smaller whole-machine ratios. The UI selects up to four different orders across
+an overall score, baseline cost, higher-speed cost and grouping/repetition objective. Fractional
+counts are scaled by an exact small integer multiple (up to 24), which the UI reports. The sketch is
+bounded to 120 machines and 48 active lanes per direction at a machine.
+
+Each material is allocated dedicated half-belts, filled in ordinal order at each machine. The
+difference in rate across a machine is the tap on that lane. Both sides of the machine can carry
+eastbound ingredients and intermediates as well as westbound terminal products. Both lanes of a
+physical belt must run in the same direction. The nearest two belts (four lane positions) on each
+side are accessible, giving eight possible input positions, with at most four output taps in total.
+New lanes may be assigned to either side; continuing lanes retain their side. The sketch compares
+holding existing lanes in place against rearranging them within their respective sides before a
+machine to prioritize access. Moving continuing tracks reserves 0.75 machine widths, and a reversal
+of their relative order on the same side estimates a crossing requiring extra routing. It also
+penalizes long taps and near-lane drops.
+
+The heuristic score at each speed combines three times the peak number of material lanes, average
+belt span, and penalties for extra reach, near drops, rearrangements, crossings and access-budget
+violations. Access violations dominate ordinary costs. The overall order score combines the baseline
+and mean cost at 1×, 1.5×, 2×, 3× and 6×, with a preference for fewer machine runs and repeated
+whole-cell blocks. The diagram lets the user inspect the lane layout at each multiplier; these are
+fresh allocations of the same order. The model estimates transport and access complexity. Physical
+inserter throughput, exact belt geometry and underground routing remain outside the sketch.
