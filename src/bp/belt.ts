@@ -30,13 +30,23 @@ import {
 
 const splitterLines: SplitterLine[] = ['left', 'right'];
 
+interface BeltGraphOptions {
+  /** External belt interfaces supply/consume lanes without accepting/producing further flow. */
+  sourceEntityNumbers?: ReadonlySet<number>;
+  sinkEntityNumbers?: ReadonlySet<number>;
+  /** Maximum number of hidden tiles between underground endpoints. */
+  undergroundBeltReach?: number;
+}
+
 /** Build directed lane connectivity, including splitter choices and underground pairs. */
-export function buildBeltGraph(entities: Entity[]): BeltGraph {
+export function buildBeltGraph(entities: Entity[], options: BeltGraphOptions = {}): BeltGraph {
   const beltEntities = entities.filter(isBeltEntity);
   // Validate directions once, including isolated entities which produce no connections.
   beltEntities.forEach((entity) => beltDirection(entity));
 
-  const sources = beltEntities.flatMap(surfaceOutputs);
+  const sources = beltEntities
+    .filter((entity) => !options.sinkEntityNumbers?.has(entity.entity_number))
+    .flatMap(surfaceOutputs);
   const sourcesByDestination = new Map<string, SurfacePort[]>();
   for (const source of sources) {
     const destination = add(source.position, directionVector(source.direction));
@@ -47,11 +57,20 @@ export function buildBeltGraph(entities: Entity[]): BeltGraph {
 
   const connections: BeltConnection[] = [];
   for (const target of beltEntities.flatMap(surfaceInputs)) {
+    if (options.sourceEntityNumbers?.has(target.entity.entity_number)) continue;
     const candidates = sourcesByDestination.get(positionKey(target.position)) ?? [];
-    connectSurfaceInputs(connections, target, candidates);
+    connectSurfaceInputs(
+      connections,
+      target,
+      candidates,
+      options.sinkEntityNumbers?.has(target.entity.entity_number),
+    );
   }
 
-  const undergroundPairs = pairUndergroundBelts(beltEntities.filter(isUndergroundBeltEntity));
+  const undergroundPairs = pairUndergroundBelts(
+    beltEntities.filter(isUndergroundBeltEntity),
+    options.undergroundBeltReach,
+  );
   for (const pair of undergroundPairs) {
     for (const lane of lanes) {
       connections.push({
@@ -97,8 +116,9 @@ function connectSurfaceInputs(
   connections: BeltConnection[],
   target: SurfacePort,
   candidates: SurfacePort[],
+  straightOnly = false,
 ) {
-  if (isSplitterEntity(target.entity)) {
+  if (straightOnly || isSplitterEntity(target.entity)) {
     const expectedSource = add(target.position, scale(directionVector(target.direction), -1));
     for (const source of candidates.filter((candidate) =>
       samePosition(candidate.position, expectedSource),
@@ -170,7 +190,10 @@ function connectSideload(connections: BeltConnection[], source: SurfacePort, tar
   }
 }
 
-function pairUndergroundBelts(entities: UndergroundBeltEntity[]): UndergroundPair[] {
+function pairUndergroundBelts(
+  entities: UndergroundBeltEntity[],
+  reach = Infinity,
+): UndergroundPair[] {
   const candidates: Array<UndergroundPair & { distance: number }> = [];
   for (const input of entities.filter((entity) => entity.type === 'input')) {
     const direction = beltDirection(input);
@@ -183,7 +206,7 @@ function pairUndergroundBelts(entities: UndergroundBeltEntity[]): UndergroundPai
     )) {
       const delta = subtract(output.position, input.position);
       const distance = dot(delta, forward);
-      if (distance > 0 && cross(delta, forward) === 0) {
+      if (distance > 0 && distance - 1 <= reach && cross(delta, forward) === 0) {
         candidates.push({
           inputEntityNumber: input.entity_number,
           outputEntityNumber: output.entity_number,

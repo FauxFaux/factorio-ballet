@@ -18,6 +18,7 @@ export function KernelDebugButton({ uss }: { uss: State<UrlState> }) {
           ...prev,
           fa: undefined,
           rd: undefined,
+          lr: undefined,
           rb: undefined,
           kd: prev.kd ? undefined : {},
         }))

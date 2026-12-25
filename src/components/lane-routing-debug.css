@@ -1,0 +1,265 @@
+.lane-routing-debug {
+  max-width: 80rem;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.lane-routing-controls {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.lane-routing-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.lane-routing-editor label {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.lane-routing-editor input,
+.lane-routing-editor select,
+.lane-routing-controls button {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.3rem 0.55rem;
+  color: inherit;
+  font: inherit;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.lane-routing-editor input[type="number"] {
+  width: 6rem;
+}
+
+.lane-routing-editor input[type="text"] {
+  width: 10rem;
+}
+
+.lane-routing-controls button {
+  cursor: pointer;
+}
+
+.lane-routing-controls button:hover,
+.lane-routing-toolbar button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+.lane-routing-toolbar {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.lane-routing-hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.lane-routing-error {
+  color: #fca5a5;
+  margin: 0;
+}
+
+.lane-routing-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 800px) {
+  .lane-routing-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lane-routing-grid {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #111827;
+  user-select: none;
+}
+
+.lane-routing-board .lane-routing-hint {
+  margin-top: 0.5rem;
+}
+
+.lane-routing-cell {
+  fill: #1d293b;
+  stroke: #475569;
+  stroke-width: 0.015;
+}
+
+.lane-routing-cell[data-boundary="true"] {
+  fill: #142e36;
+}
+
+.lane-routing-entity rect {
+  fill: #55482d;
+  stroke: #cfac63;
+  stroke-width: 0.025;
+}
+
+.lane-routing-entity[data-kind="source"] rect {
+  fill: #214e45;
+  stroke: #65a98d;
+}
+
+.lane-routing-entity[data-kind="sink"] rect {
+  fill: #223b62;
+  stroke: #7e9fc9;
+}
+
+.lane-routing-entity[data-kind="splitter"] rect {
+  fill: #4f4d56;
+  stroke: #a1a1aa;
+}
+
+.lane-routing-entity[data-selected="true"] rect {
+  stroke: white;
+  stroke-width: 0.055;
+}
+
+.lane-routing-underground-cap {
+  fill: #252630;
+  stroke: #a1a1aa;
+  stroke-width: 0.025;
+}
+
+.lane-routing-divider {
+  fill: none;
+  stroke: #d4d4d8;
+  stroke-width: 0.025;
+  opacity: 0.5;
+}
+
+.lane-routing-arrow {
+  fill: none;
+  stroke: #f4f4f5;
+  stroke-width: 0.04;
+  stroke-linejoin: round;
+}
+
+.lane-routing-splitter-bar {
+  fill: none;
+  stroke-width: 0.09;
+}
+
+.lane-routing-trace {
+  fill: none;
+  stroke-width: 0.075;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lane-routing-tunnel {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-width: 0.035;
+  stroke-dasharray: 0.1 0.12;
+}
+
+.lane-routing-trace[data-underground="true"] {
+  stroke-dasharray: 0.11 0.11;
+  opacity: 0.85;
+}
+
+.lane-routing-stop {
+  fill: #111827;
+  stroke-width: 0.04;
+}
+
+.lane-routing-conflict {
+  fill: none;
+  stroke: #fb7185;
+  stroke-width: 0.045;
+  pointer-events: none;
+}
+
+.lane-routing-item-label {
+  font-size: 0.16px;
+  font-weight: bold;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: #111827;
+  stroke-width: 0.035;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.lane-routing-hit {
+  fill: transparent;
+  cursor: crosshair;
+  outline: none;
+}
+
+.lane-routing-hit:hover,
+.lane-routing-hit:focus-visible {
+  stroke: white;
+  stroke-width: 0.035;
+}
+
+.lane-routing-diagnostics {
+  min-width: 0;
+}
+
+.lane-routing-diagnostics h3,
+.lane-routing-diagnostics h4 {
+  margin: 0 0 0.4rem;
+}
+
+.lane-routing-diagnostics p {
+  margin: 0 0 0.8rem;
+}
+
+.lane-routing-diagnostics ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.lane-routing-diagnostics li {
+  overflow-wrap: anywhere;
+}
+
+.lane-routing-diagnostics li span {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.lane-routing-diagnostics li i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+}
+
+.lane-routing-diagnostics [data-satisfied="true"] {
+  color: #86efac;
+}
+
+.lane-routing-diagnostics [data-satisfied="false"] {
+  color: #fca5a5;
+}

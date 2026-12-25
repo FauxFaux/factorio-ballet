@@ -9,6 +9,7 @@ import { legacyDatasetId } from '../dataset/catalogue.ts';
 import type { AssemblerDesignThroughput } from '../compute/assembler-design.ts';
 import type { KernelMachineChoice } from '../compute/kernel-problems.ts';
 import type { RoutingOptions } from '../compute/routing/types.ts';
+import type { LaneRoutingState } from '../compute/routing/lane-routing.ts';
 import { CrashHandler } from './crash-handler.tsx';
 import { createIdTables, packCells, unpackCells, type IdTables, type PackedCell } from './pack.ts';
 import { packEnvelope, parseEnvelope, type PackedState } from './url-envelope.ts';
@@ -104,6 +105,8 @@ export interface UrlState {
   kd?: {};
   /** Show the standalone routing debugger rather than a planner page. */
   rd?: RoutingDebugState;
+  /** Show the standalone belt lane routing debugger. */
+  lr?: LaneRoutingState;
   /** The editable kernel problem, retained when the workspace is hidden. */
   kp?: KernelCustomState;
 }

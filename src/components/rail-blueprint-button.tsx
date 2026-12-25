@@ -19,6 +19,7 @@ export function RailBlueprintButton({ uss }: { uss: State<UrlState> }) {
           ...prev,
           fa: undefined,
           rd: undefined,
+          lr: undefined,
           kd: undefined,
           rb: prev.rb ? undefined : [3, 2],
         }))

@@ -15,7 +15,14 @@ export function FromAirButton({ uss }: { uss: State<UrlState> }) {
       type="button"
       title="Plan from air"
       onClick={() =>
-        setUs((prev) => ({ ...prev, fa: true, rd: undefined, kd: undefined, rb: undefined }))
+        setUs((prev) => ({
+          ...prev,
+          fa: true,
+          rd: undefined,
+          lr: undefined,
+          kd: undefined,
+          rb: undefined,
+        }))
       }
     >
       <span class="from-air-button-icon" aria-hidden="true">
