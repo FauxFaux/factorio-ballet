@@ -38,7 +38,7 @@ describe('bus machine counts', () => {
     for (const design of result.designs) {
       expect(design.order.filter((row) => row === 0)).toHaveLength(2);
       expect(design.order.filter((row) => row === 1)).toHaveLength(3);
-      const estimate = estimateBus(problem, design.order, 1, true);
+      const estimate = estimateBus(problem, design.placement, 1, true);
       const first = estimate.steps[0];
       const last = estimate.steps.at(-1)!;
       const firstLanes = [...first.north, ...first.south];

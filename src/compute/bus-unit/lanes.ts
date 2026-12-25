@@ -29,6 +29,7 @@ const reachableLanes = 4;
 // position or using a long inserter. Use these weights in both placement and ranking.
 const costWeights = {
   beltSpan: 1.6,
+  insertion: 0.2,
   longTap: 0.4,
   nearDrop: 0.7,
   rearrangement: 4,
@@ -53,6 +54,7 @@ interface Costs {
 }
 
 interface Banks extends Costs {
+  taps: number;
   tracks: BusLane[];
   northWidth: number;
   southWidth: number;
@@ -85,6 +87,7 @@ export function estimateBus(
   keepSteps = false,
 ): BusEstimate {
   const placement = Array.isArray(layout) ? placeMachines(problem, layout, 'belt') : layout;
+  if (!placement.feasible) throw new RangeError('A bus input needs a producer further east.');
   const { order } = placement;
   const forward = new Map([...problem.supply].map(([id, rate]) => [id, rate * speed]));
   const returns = new Map([...problem.returns].map(([id, rate]) => [id, rate * speed]));
@@ -152,6 +155,8 @@ export function estimateBus(
   // Lane orientations are chosen over entire continuous belt runs. Reconnect the cuts
   // before scoring their resulting slot positions and drawing rearrangements.
   let previousSlots = new Map<string, number>();
+  // A direct link replaces two inserters only when both belt taps disappear.
+  let insertions = placement.transfers.length;
   let lengthCost = 0;
   let movedLanes = 0;
   const bankEnds = { north: 0, south: 0 };
@@ -165,6 +170,7 @@ export function estimateBus(
     result.lanes = Math.max(result.lanes, banks.lanes);
     result.northWidth = Math.max(result.northWidth, banks.northWidth);
     result.southWidth = Math.max(result.southWidth, banks.southWidth);
+    insertions += banks.taps;
     result.long += banks.long;
     result.nearDrops += banks.nearDrops;
     result.relocations += Number(step.rearrange);
@@ -190,6 +196,7 @@ export function estimateBus(
   result.cost =
     3 * result.lanes +
     (costWeights.beltSpan * lengthCost +
+      costWeights.insertion * insertions +
       costWeights.longTap * result.long +
       costWeights.nearDrop * result.nearDrops +
       costWeights.rearrangement * result.relocations +
@@ -499,6 +506,7 @@ function measureBanks(tracks: BusLane[]): Banks {
     northWidth,
     southWidth,
     lanes: tracks.length,
+    taps: taps.length,
     long,
     nearDrops,
     relocations,

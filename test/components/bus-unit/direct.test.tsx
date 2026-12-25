@@ -12,11 +12,11 @@ import { solveCell } from '../../../src/solve/index.ts';
 
 afterEach(cleanup);
 
-it('displays the Space Age cable stack and copies its selected speed, coordinates and transfers', async () => {
+async function renderCircuits(count: number) {
   const ds = createDataset('space-age', await spaceAge());
   const chosen = noChoice(ds);
   const entries = [
-    { recipe: 'electronic-circuit', count: 2, machine: 'assembling-machine-2' },
+    { recipe: 'electronic-circuit', count, machine: 'assembling-machine-2' },
     { recipe: 'copper-cable', machine: 'assembling-machine-2' },
   ];
   const solution = solveCell(ds, ds.data, { entries }, 0, chosen);
@@ -26,6 +26,36 @@ it('displays the Space Age cable stack and copies its selected speed, coordinate
       <BusUnit entries={entries} solution={solution} belt={chosen.belt} />
     </DatasetProvider>,
   );
+  return user;
+}
+
+it('renders both directions and exports a westward transfer to the center machine', async () => {
+  const user = await renderCircuits(1);
+  const card = within(screen.getAllByRole('article')[0]);
+  const diagram = within(card.getByRole('img'));
+  expect(
+    diagram
+      .getByText(/directly from Copper cable to Electronic circuit · west/)
+      .parentElement?.getAttribute('transform'),
+  ).toContain('rotate(180)');
+  expect(
+    diagram
+      .getByText(/directly from Copper cable to Electronic circuit · east/)
+      .parentElement?.getAttribute('transform'),
+  ).toContain('rotate(0)');
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  await user.click(card.getByRole('button', { name: 'Copy as JSON' }));
+  const json: ReturnType<typeof busPlanJson> = JSON.parse(write.mock.calls[0][0]);
+  expect(json.design.order).toEqual([1, 0, 1]);
+  expect(json.plan.transfers).toMatchObject([
+    { from: 0, to: 1, rate: 2.25 },
+    { from: 2, to: 1, rate: 2.25 },
+  ]);
+  write.mockRestore();
+});
+
+it('displays the Space Age cable stack and copies its selected speed, coordinates and transfers', async () => {
+  const user = await renderCircuits(2);
   const card = within(
     screen.getAllByRole('article').find((article) => article.textContent?.includes('Two rows'))!,
   );

@@ -4,6 +4,7 @@ import { placeMachines } from '../../../src/compute/bus-unit/placement.ts';
 import { busSpeeds, searchBus } from '../../../src/compute/bus-unit/search.ts';
 import { matrixSolver } from '../../../src/solve/matrix.ts';
 import type { SolveRow } from '../../../src/solve/index.ts';
+import type { ResourceId } from '../../../src/types.ts';
 
 function search(rows: SolveRow[]) {
   const result = searchBus(matrixSolver.solve(rows), 15);
@@ -28,6 +29,81 @@ const circuits: SolveRow[] = [
 ];
 
 describe('direct insertion', () => {
+  it('feeds a circuit assembler from both sides with no cable lane', () => {
+    const { problem, designs } = search([{ ...circuits[1], count: 1 }, circuits[0]]);
+    const [best] = designs;
+    expect(best.order).toEqual([1, 0, 1]);
+    expect(best.estimates[0]).toMatchObject({ lanes: 3, width: 11, outside: 0 });
+    for (const speed of busSpeeds) {
+      const plan = estimateBus(problem, best.placement, speed, true);
+      expect(plan.steps.map((s) => s.x)).toEqual([0, 4, 8]);
+      expect(plan.transfers).toMatchObject(
+        [0, 2].map((from) => ({
+          from,
+          to: 1,
+          material: 'item:copper-cable',
+          rate: 2.25 * speed,
+        })),
+      );
+      expect(
+        plan.steps
+          .flatMap((s) => [...s.north, ...s.south])
+          .some((l) => l.material === 'item:copper-cable'),
+      ).toBe(false);
+    }
+    // Disabling the right producer's transfer strands the middle machine.
+    const invalid = placeMachines(problem, best.order, 'adjacent', [true, false]);
+    expect(invalid.feasible).toBe(false);
+    expect(
+      estimateBus(problem, placeMachines(problem, best.order, 'adjacent', [false, true]), 1, true)
+        .transfers,
+    ).toMatchObject([{ from: 2, to: 1, rate: 2.25 }]);
+    expect(designs.every((d) => d.placement.feasible)).toBe(true);
+  });
+
+  it('splits one producer between consumers on its left and right', () => {
+    const { problem, designs } = search([
+      {
+        count: 2,
+        rates: new Map([
+          ['item:part', -1],
+          ['item:product', 1],
+        ]),
+      },
+      {
+        rates: new Map([
+          ['item:plate', -1],
+          ['item:part', 2],
+        ]),
+      },
+    ]);
+    const [best] = designs;
+    expect(best.order).toEqual([0, 1, 0]);
+    const plan = estimateBus(problem, best.placement, 1, true);
+    expect(plan.transfers).toMatchObject([
+      { from: 1, to: 0, rate: 1 },
+      { from: 1, to: 2, rate: 1 },
+    ]);
+    expect(
+      plan.steps.flatMap((s) => [...s.north, ...s.south]).some((l) => l.material === 'item:part'),
+    ).toBe(false);
+  });
+
+  it('reuses only the residual rate when neighbors compete for an ingredient', () => {
+    const { problem } = search([circuits[0], { ...circuits[1], count: 2 }]);
+    const order = [0, 0, 1, 0, 1];
+    const all = placeMachines(problem, order, 'adjacent');
+    expect(all.transfers).toMatchObject([
+      { from: 1, to: 2, rate: 3 },
+      { from: 3, to: 2, rate: 1.5 },
+      { from: 3, to: 4, rate: 1.5 },
+    ]);
+    const partial = placeMachines(problem, order, 'adjacent', [false, true, true]);
+    expect(partial.transfers).toMatchObject([{ from: 3, to: 2, rate: 3 }]);
+    expect(partial.feasible).toBe(true);
+    expect(partial.machines.map((m) => m.x)).toEqual([0, 3, 6, 10, 13]);
+  });
+
   it('pairs each gear assembler with its belt assembler while preserving the west interface', () => {
     const { problem, designs } = search([
       {
@@ -46,27 +122,36 @@ describe('direct insertion', () => {
       },
     ]);
     const [best] = designs;
-    expect(best.order).toEqual([1, 0, 1, 0, 1, 0]);
+    expect(best.order).toEqual([0, 1, 0, 1, 0, 1]);
     expect(best.repeats).toBe(3);
     const plan = estimateBus(problem, best.placement, 1, true);
     expect(plan).toMatchObject({ lanes: 5, width: 21, relocations: 0, outside: 0 });
-    expect(plan.cost).toBeLessThan(estimateBus(problem, best.order, 1).cost);
+    expect(plan.cost).toBeLessThan(estimateBus(problem, [1, 0, 1, 0, 1, 0], 1).cost);
     expect(plan.transfers).toEqual(
-      [0, 2, 4].map((from) => ({
+      [1, 3, 5].map((from) => ({
         from,
-        to: from + 1,
+        to: from - 1,
         material: 'item:iron-gear-wheel',
         rate: 2,
         offset: 1,
       })),
     );
     expect(plan.steps.map((step) => step.x)).toEqual([0, 4, 7, 11, 14, 18]);
+    // At 1× a different order with only the first handoff is cheaper.
+    const compact = designs.find((d) => d.label === 'Compact at current speed')!;
+    expect(compact.order.slice(0, 2)).toEqual([1, 0]);
+    expect(compact.placement.transfers.map((t) => t.from)).toEqual([0]);
+    expect(compact.repeats).toBe(1);
+    expect(compact.estimates[0].width).toBe(19);
+    expect(compact.estimates[0].cost).toBeLessThan(plan.cost);
+    expect(compact.score).toBeGreaterThan(best.score);
+
     for (const speed of busSpeeds) {
       const estimate = estimateBus(problem, best.placement, speed, true);
       if (speed <= 3) expect(estimate.outside).toBe(0);
       for (const transfer of estimate.transfers) {
         expect(transfer.rate).toBe(2 * speed);
-        expect(estimate.steps[transfer.to].x - estimate.steps[transfer.from].x).toBe(4);
+        expect(estimate.steps[transfer.to].x - estimate.steps[transfer.from].x).toBe(-4);
       }
       let iron = 18 * speed,
         belts = 12 * speed;
@@ -81,13 +166,57 @@ describe('direct insertion', () => {
     }
   });
 
+  it('does not reserve a direct insertion card when belts win on advanced circuits', () => {
+    const { problem, designs } = search([
+      {
+        count: 16,
+        rates: new Map([
+          ['item:electronic-circuit', -0.25],
+          ['item:plastic-bar', -0.25],
+          ['item:copper-cable', -0.5],
+          ['item:advanced-circuit', 0.125],
+        ]),
+      },
+      circuits[1],
+      circuits[0],
+    ]);
+    const order = [2, 2, 1, 0, 2, 1, 2, 2, 1, 2, 0, 2, ...Array<number>(14).fill(0)];
+    const full = placeMachines(problem, order, 'adjacent');
+    const belt = estimateBus(problem, order, 1);
+    expect(full.transfers.filter((t) => t.from < t.to)).toHaveLength(6);
+    expect(full.transfers.filter((t) => t.from > t.to)).toHaveLength(3);
+    expect(estimateBus(problem, full, 1).cost).toBeGreaterThan(belt.cost);
+    const compact = designs.find((d) => d.label === 'Compact at current speed')!;
+    expect(compact.estimates[0].cost).toBeLessThanOrEqual(belt.cost);
+    expect(compact.placement.kind).toBe('belt');
+    expect(designs.every((d) => d.placement.transfers.length === 0)).toBe(true);
+  });
+
+  it('can leave gaps belted even beyond the exhaustive search limit', () => {
+    const { problem, designs } = search(
+      Array.from({ length: 8 }, (_, i): SolveRow => ({
+        count: 1,
+        rates: new Map<ResourceId, number>([
+          [`item:part-${i}`, -1],
+          [`item:part-${i + 1}`, 1],
+          ['item:extra', -0.1],
+        ]),
+      })),
+    );
+    const best = designs.find((d) => d.order.every((row, i) => row === i))!;
+    const full = placeMachines(problem, best.order, 'adjacent');
+    expect(full.transfers).toHaveLength(7);
+    expect(best.placement.transfers.length).toBeGreaterThan(0);
+    expect(best.placement.transfers.length).toBeLessThan(7);
+    expect(best.estimates[0].cost).toBeLessThan(estimateBus(problem, full, 1).cost);
+    expect(best.estimates[0].cost).toBeLessThan(estimateBus(problem, best.order, 1).cost);
+  });
+
   it('places circuits above the cable machines and splits the middle output across the two faces', () => {
     const { problem, designs } = search([circuits[0], { ...circuits[1], count: 2 }]);
     const best = designs.toSorted((a, b) => a.estimates[0].cost - b.estimates[0].cost)[0];
     expect(best.placement.kind).toBe('stacked');
-    expect(
-      designs.some((d) => d.placement.kind !== 'stacked' && d.order.join() === best.order.join()),
-    ).toBe(true);
+    expect(best.estimates[0].cost).toBeLessThan(estimateBus(problem, best.order, 1).cost);
     for (const speed of busSpeeds) {
       const plan = estimateBus(problem, best.placement, speed, true);
       expect(plan.width).toBe(9);
@@ -151,7 +280,8 @@ describe('direct insertion', () => {
 
   it('belts the remainder when the two adjacent machines have different rates', () => {
     const { problem } = search([circuits[0], { ...circuits[1], count: 2 }]);
-    const layout = placeMachines(problem, [0, 0, 1, 0, 1], 'adjacent');
+    // Leave the westward link disabled so both consumers still tap the belt.
+    const layout = placeMachines(problem, [0, 0, 1, 0, 1], 'adjacent', [true, false, true]);
     const plan = estimateBus(problem, layout, 2, true);
     expect(plan.transfers.map((t) => t.rate)).toEqual([6, 6]);
     const taps = plan.steps.flatMap((s) =>

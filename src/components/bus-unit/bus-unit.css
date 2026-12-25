@@ -119,6 +119,7 @@
 .bus-unit-machine-label {
   font: bold 13px var(--mono);
   fill: var(--text-h);
+  pointer-events: none;
 }
 
 .bus-unit-direction {

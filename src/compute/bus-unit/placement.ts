@@ -32,6 +32,10 @@ export interface BusPlacement {
   kind: 'belt' | 'adjacent' | 'stacked';
   machines: Machine[];
   transfers: DirectTransfer[];
+  /** Eligible horizontal links, including those exhausted by the preceding gap. */
+  adjacentCount: number;
+  /** Every residual input can be supplied from the west. */
+  feasible: boolean;
   sides: Map<ResourceId, Side>;
 }
 
@@ -42,6 +46,8 @@ export function placeMachines(
   problem: BusProblem,
   order: number[],
   kind: BusPlacement['kind'],
+  // One choice per eligible horizontal transfer, in machine and product order.
+  adjacent?: readonly boolean[],
 ): BusPlacement {
   const machines: Machine[] = order.map((row) => ({
     inputs: problem.inputs[row],
@@ -100,6 +106,7 @@ export function placeMachines(
     return false;
   }
 
+  let choice = 0;
   let x = 0;
   for (let i = 0; i < order.length; i++) {
     const previous = machines[i - 1];
@@ -119,19 +126,56 @@ export function placeMachines(
     const machine = machines[i];
     if (previous?.side) x += 3;
     else if (previous && kind !== 'belt') {
-      // One shared gap has three aligned inserter positions.
+      // Match gross rates to give each choice a stable index across trials.
+      // Allocate only what remains after transfers on the other face.
       const offsets = [1, 0, 2];
-      for (const [material, rate] of previous.outputs) {
-        const direct = Math.min(rate, machine.inputs.get(material) ?? 0);
-        if (direct <= epsilon) continue;
-        transfer(i - 1, i, material, direct, offsets.shift()!);
-        machine.locked = true;
-        if (!offsets.length) break;
+      for (const [from, to] of [
+        [i - 1, i],
+        [i, i - 1],
+      ]) {
+        for (const material of problem.outputs[order[from]].keys()) {
+          if (!offsets.length) break;
+          if (!problem.inputs[order[to]].has(material)) continue;
+          const offset = offsets.shift()!;
+          const enabled = adjacent?.[choice] !== false;
+          choice++;
+          if (!enabled) continue;
+          const rate = Math.min(
+            machines[from].outputs.get(material)!,
+            machines[to].inputs.get(material)!,
+          );
+          if (rate <= epsilon) continue;
+          transfer(from, to, material, rate, offset);
+          machine.locked = true;
+        }
       }
       if (machine.locked) x++;
     }
     machine.x = x;
     x += 3;
   }
-  return { order, kind, machines, transfers, sides };
+  return {
+    order,
+    kind: transfers.length ? kind : 'belt',
+    machines,
+    transfers,
+    sides,
+    adjacentCount: choice,
+    feasible: hasForwardFlow(problem, machines),
+  };
+}
+
+/** Only the remaining belt demand must be supplied from the west. Recheck
+ * after every subset change, since removing a leftward link can strand a tap. */
+function hasForwardFlow(problem: BusProblem, machines: Machine[]): boolean {
+  const flow = new Map(problem.supply);
+  for (const machine of machines) {
+    for (const [id, rate] of machine.inputs) {
+      const remaining = (flow.get(id) ?? 0) - rate;
+      if (remaining < -epsilon) return false;
+      flow.set(id, remaining);
+    }
+    for (const [id, rate] of machine.outputs) flow.set(id, (flow.get(id) ?? 0) + rate);
+  }
+  return true;
 }

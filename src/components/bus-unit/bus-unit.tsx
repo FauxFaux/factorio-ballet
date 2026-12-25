@@ -88,7 +88,7 @@ export function BusUnit({
           </div>
           {result.designs.map((design) => (
             <DesignCard
-              key={design.placement.kind + design.order.join(',')}
+              key={design.label + design.placement.kind + design.order.join(',')}
               design={design}
               problem={result.problem}
               speed={speed}
@@ -453,13 +453,17 @@ function BusDiagram({
       {drawBank(true)}
       {transfers.map(({ from, to, material, rate, offset }, i) => {
         const vertical = steps[from].y !== steps[to].y;
-        const x = vertical ? machineX(from) + tile * (offset + 0.5) : machineX(from) + stepWidth;
+        const west = !vertical && steps[from].x > steps[to].x;
+        const direction = vertical ? 'north' : west ? 'west' : 'east';
+        const x = vertical
+          ? machineX(from) + tile * (offset + 0.5)
+          : machineX(from) + (west ? 0 : stepWidth);
         const y = machineY(from) + (vertical ? -machineHeight / 2 : (offset - 1) * tile);
-        const label = `${resourceName(data, material)} · ${fmt(rate)}/s directly from ${machines[steps[from].row].name} to ${machines[steps[to].row].name}`;
+        const label = `${resourceName(data, material)} · ${fmt(rate)}/s directly from ${machines[steps[from].row].name} to ${machines[steps[to].row].name} · ${direction}`;
         return (
           <g
             key={i}
-            transform={`translate(${x} ${y}) rotate(${vertical ? -90 : 0})`}
+            transform={`translate(${x} ${y}) rotate(${vertical ? -90 : west ? 180 : 0})`}
             fill={palette.get(material)}
           >
             <title>{label}</title>

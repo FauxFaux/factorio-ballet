@@ -8,6 +8,7 @@ const epsilon = 1e-8;
 const attempts = 1152;
 const maxOrders = 384;
 const maxMachines = 120;
+const maxLinkTrials = 64;
 
 export interface BusProblem {
   counts: number[];
@@ -40,76 +41,146 @@ export function searchBus(solution: Solution, beltCapacity: number): BusSearch {
   const orders = sampleOrders(problem);
   if (!orders.length) return { reason: 'No forward machine order was found for these rates.' };
 
-  const candidates: BusDesign[] = [];
-  const evaluate = (placement: BusPlacement) => {
-    const { order } = placement;
-    const runs = 1 + order.filter((row, i) => i > 0 && row !== order[i - 1]).length;
-    const repeats = repeatCount(order);
-    const estimates = busSpeeds.map((speed) => estimateBus(problem, placement, speed));
-    const regularity = (runs / order.length) * 4 - Math.log2(repeats);
-    const costs = estimates.map((estimate) => estimate.cost);
-    candidates.push({
-      label: '',
-      placement,
-      order,
-      runs,
-      repeats,
-      estimates,
-      score: costs[0] + costs.reduce((sum, cost) => sum + cost, 0) / costs.length + regularity,
-    });
-  };
-
-  // Bound the extra multi-speed allocations. Prefer orders with the most
-  // direct traffic, including repeated blocks, then score the shortlist.
-  for (const order of orders) evaluate(placeMachines(problem, order, 'belt'));
+  const physical = physicalOrders(problem, orders);
+  const candidates = physical
+    .map((order) => placeMachines(problem, order, 'belt'))
+    .filter((layout) => layout.feasible)
+    .map((layout) => evaluate(problem, layout));
+  const beltOrders = new Set(candidates.map((d) => d.order));
   for (const kind of ['adjacent', 'stacked'] as const) {
-    const options = orders.flatMap((order) => {
+    // Use the potential direct rate only to shortlist orders. The resulting
+    // placements compete on actual lane allocations, including their gaps.
+    const options = physical.flatMap((order) => {
       const placement = placeMachines(problem, order, kind);
       if (
         !placement.transfers.length ||
-        (kind === 'stacked' && !placement.machines.some((m) => m.side))
+        (kind === 'stacked' && !placement.machines.some((m) => m.side)) ||
+        !placement.feasible
       )
         return [];
       const rate = placement.transfers.reduce((sum, t) => sum + t.rate, 0);
       return [{ placement, rate }];
     });
-    for (const { placement } of options.sort((a, b) => b.rate - a.rate).slice(0, 32)) {
-      evaluate(placement);
+    const full = options
+      .sort((a, b) => b.rate - a.rate)
+      .slice(0, 32)
+      .map(({ placement }) => evaluate(problem, placement));
+    candidates.push(...full);
+    // Keep subset search out of the 384-order inner loop.
+    const seeds = new Set<BusDesign>();
+    for (const objective of insertionObjectives) {
+      const best = full.toSorted(compareBy(objective))[0];
+      if (best) seeds.add(best);
     }
+    // Access to the no-insertion alternative makes these orders especially
+    // useful at baseline, even if a compulsory handoff wins at higher speeds.
+    const optional = full.filter((d) => beltOrders.has(d.order)).sort(compareBy(baseline))[0];
+    if (optional) seeds.add(optional);
+    for (const seed of seeds) candidates.push(...insertionVariants(problem, seed));
   }
 
   const selected: BusDesign[] = [];
-  const objectives: [string, (design: BusDesign) => number, BusPlacement['kind']?][] = [
-    ['All-rounder', (design) => design.score],
-    ['Stacked direct insertion', (design) => design.score, 'stacked'],
-    ['Adjacent direct insertion', (design) => design.estimates[0].cost, 'adjacent'],
-    ['Belt-only bus', (design) => design.score, 'belt'],
-    ['Compact at current speed', (design) => design.estimates[0].cost],
-    ['Higher-speed bus', (design) => design.estimates.slice(1).reduce((sum, e) => sum + e.cost, 0)],
-    [
-      'Grouped or repeated',
-      (design) => design.runs / design.repeats + design.estimates[0].cost * 0.12,
-    ],
+  const objectives: [string, Objective][] = [
+    ['All-rounder', overall],
+    ['Compact at current speed', baseline],
+    ['Higher-speed bus', faster],
+    ['Grouped or repeated', (design) => design.runs / design.repeats + baseline(design) * 0.12],
   ];
-  for (const [label, objective, kind] of objectives) {
-    if (selected.length === 4) break;
-    if (kind && selected.some((d) => d.placement.kind === kind)) continue;
-    const ranked = candidates.toSorted((a, b) => objective(a) - objective(b) || a.score - b.score);
-    const best = ranked.find(
-      (candidate) =>
-        (!kind || candidate.placement.kind === kind) &&
-        selected.every(
-          (other) =>
-            candidate.placement.kind !== other.placement.kind ||
-            (candidate.order !== other.order &&
-              (orderDistance(candidate.order, other.order) >= 0.25 ||
-                Math.abs(candidate.runs - other.runs) >= 2 ||
-                candidate.repeats !== other.repeats)),
-        ),
-    );
+  for (const [label, objective] of objectives) {
+    // Compare routes for the same order before applying the diversity filter.
+    // Otherwise rejecting a duplicate winner can promote a worse route for it.
+    const seen = new Set<number[]>();
+    const best = candidates.toSorted(compareBy(objective)).find((candidate) => {
+      if (seen.has(candidate.order)) return false;
+      seen.add(candidate.order);
+      return selected.every(
+        (other) =>
+          candidate.placement.kind !== other.placement.kind ||
+          orderDistance(candidate.order, other.order) >= 0.25 ||
+          Math.abs(candidate.runs - other.runs) >= 2 ||
+          candidate.repeats !== other.repeats,
+      );
+    });
     if (best) selected.push({ ...best, label });
   }
-  return { problem, sampled: orders.length, designs: selected };
+  return { problem, sampled: physical.length, designs: selected };
+}
+
+type Objective = (design: BusDesign) => number;
+const overall: Objective = (design) => design.score;
+const baseline: Objective = (design) => design.estimates[0].cost;
+const faster: Objective = (design) => design.estimates.slice(1).reduce((sum, e) => sum + e.cost, 0);
+
+const insertionObjectives = [overall, baseline, faster];
+
+function compareBy(objective: Objective) {
+  return (a: BusDesign, b: BusDesign) =>
+    objective(a) - objective(b) ||
+    a.placement.transfers.length - b.placement.transfers.length ||
+    a.score - b.score;
+}
+
+function evaluate(problem: BusProblem, placement: BusPlacement): BusDesign {
+  const { order } = placement;
+  const runs = 1 + order.filter((row, i) => i > 0 && row !== order[i - 1]).length;
+  const repeats = repeatCount(placement);
+  const estimates = busSpeeds.map((speed) => estimateBus(problem, placement, speed));
+  const regularity = (runs / order.length) * 4 - Math.log2(repeats);
+  const costs = estimates.map((estimate) => estimate.cost);
+  return {
+    label: '',
+    placement,
+    order,
+    runs,
+    repeats,
+    estimates,
+    score: costs[0] + costs.reduce((sum, cost) => sum + cost, 0) / costs.length + regularity,
+  };
+}
+
+/** Score optional horizontal links. The four links within each stack stay together. */
+function insertionVariants(problem: BusProblem, full: BusDesign): BusDesign[] {
+  const { order, placement } = full;
+  const count = placement.adjacentCount;
+  if (!count) return [];
+  const trials = new Map<string, BusDesign>();
+  const trial = (enabled: boolean[]) => {
+    const key = enabled.join();
+    const cached = trials.get(key);
+    if (cached) return cached;
+    const layout = placeMachines(problem, order, placement.kind, enabled);
+    if (!layout.feasible) return;
+    const design = evaluate(problem, layout);
+    trials.set(key, design);
+    return design;
+  };
+  // Full insertion and belt-only are already candidates. Keep the stack-only
+  // layout as a distinct alternative when there are horizontal links as well.
+  if (placement.kind === 'stacked') trial(Array<boolean>(count).fill(false));
+  if (2 ** count <= maxLinkTrials) {
+    for (let mask = 1; mask < 2 ** count - 1; mask++) {
+      trial(Array.from({ length: count }, (_, i) => Boolean(mask & (1 << i))));
+    }
+  } else {
+    // For long orders, try removing links in groups to bound the number
+    // of lane allocations. Cache trials shared by different objectives.
+    const budget = Math.floor((maxLinkTrials - 1) / insertionObjectives.length);
+    const size = Math.ceil(count / budget);
+    for (const objective of insertionObjectives) {
+      const compare = compareBy(objective);
+      let enabled = Array<boolean>(count).fill(true);
+      let best = full;
+      for (let i = 0; i < count; i += size) {
+        const subset = enabled.slice().fill(false, i, i + size);
+        const candidate = trial(subset);
+        if (candidate && compare(candidate, best) < 0) {
+          best = candidate;
+          enabled = subset;
+        }
+      }
+    }
+  }
+  return [...trials.values()];
 }
 
 function normalize(solution: Solution, beltCapacity: number): BusProblem | string {
@@ -241,13 +312,49 @@ function sampleOrders(problem: BusProblem): number[][] {
   return [...unique.values()];
 }
 
+/** Try changing physical order without relaxing the forward-only belt sampler.
+ * Swapping neighbors lets a consumer precede the producer that feeds it.
+ * Also swap disjoint pairs together so repeated blocks can face west. */
+function physicalOrders(problem: BusProblem, orders: number[][]): number[][] {
+  const unique = new Map(orders.map((order) => [order.join(','), order]));
+  const limit = unique.size + 128;
+  function add(order: number[]) {
+    const key = order.join(',');
+    if (unique.size < limit && !unique.has(key)) unique.set(key, order);
+  }
+  for (const order of orders) {
+    if (unique.size >= limit) break;
+    const flipped = order.slice();
+    for (let i = 1; i < order.length; i++) {
+      const left = order[i - 1],
+        right = order[i];
+      if (![...problem.outputs[left].keys()].some((id) => problem.inputs[right].has(id))) continue;
+      if (flipped[i - 1] === left) {
+        flipped[i - 1] = right;
+        flipped[i] = left;
+      }
+      const pair = order.slice();
+      pair[i - 1] = right;
+      pair[i] = left;
+      add(pair);
+    }
+    add(flipped);
+    add(order.toReversed());
+  }
+  return [...unique.values()];
+}
+
 function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
 }
 
-function repeatCount(order: number[]): number {
+function repeatCount({ order, machines, transfers }: BusPlacement): number {
+  // Mixed insertion can break the symmetry of a repeated recipe order.
+  const pattern = order.map((row, i) => [String(row), machines[i].side ?? '']);
+  for (const t of transfers) pattern[t.from].push(t.material, String(t.to - t.from));
+  const keys = pattern.map((parts) => JSON.stringify(parts));
   for (let length = 1; length <= order.length / 2; length++) {
-    if (order.length % length === 0 && order.every((row, i) => row === order[i % length])) {
+    if (order.length % length === 0 && keys.every((key, i) => key === keys[i % length])) {
       return order.length / length;
     }
   }
