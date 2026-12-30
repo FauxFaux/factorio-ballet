@@ -6,7 +6,7 @@ import { solveBobLayout } from '../../src/compute/bobs/staged-solver.ts';
 import { validateBobLayout } from '../../src/compute/bobs/validate.ts';
 import { defaultBobOptions, type BobProblem, type Point } from '../../src/compute/bobs/types.ts';
 
-const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpSat } = await import('cp-sat-wasm');
 
 const problem: BobProblem = {
   machines: [
@@ -94,7 +94,6 @@ describe('Bob classic circuit layout', () => {
   });
 
   it('connects two circuits and three cable assemblers in 10×6 with eleven inserters and no relays', async () => {
-    setCloudNoticeEnabled(false);
     const transport = await buildBobTransport(
       data,
       layout,

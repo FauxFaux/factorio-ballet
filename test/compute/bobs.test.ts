@@ -10,7 +10,7 @@ import { solveCell } from '../../src/solve/index.ts';
 import { defaultBobOptions } from '../../src/compute/bobs/types.ts';
 import { cellInterface, type Cell } from '../../src/cell.ts';
 
-const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpSat } = await import('cp-sat-wasm');
 
 const problem: BobProblem = {
   machines: [
@@ -211,7 +211,6 @@ describe('Bob CP-SAT layout', () => {
       built.model.add(slot.from[transfer.from].eq(1));
       built.model.add(slot.to[transfer.to].eq(1));
     });
-    setCloudNoticeEnabled(false);
     const result = await CpSat.solve(built.model, { numWorkers: 1, maxTimeInSeconds: 2 });
     expect(result.hasSolution).toBe(true);
     const layout: BobLayout = {

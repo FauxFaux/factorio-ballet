@@ -12,7 +12,7 @@ import {
   type BobProblem,
 } from '../../src/compute/bobs/types.ts';
 
-const { CpModel, CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpModel, CpSat } = await import('cp-sat-wasm');
 
 const problem: BobProblem = {
   machines: [
@@ -501,7 +501,6 @@ describe('Bob fixed placement transport', () => {
   });
 
   it('finds a relay route that cannot connect directly, with no endpoint coordinate search', async () => {
-    setCloudNoticeEnabled(false);
     const direct = await buildBobTransport(data, layout, options, false);
     const missing = await CpSat.solve(direct.model, { numWorkers: 1, maxTimeInSeconds: 1 });
     expect(missing.hasSolution).toBe(false);

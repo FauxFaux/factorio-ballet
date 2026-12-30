@@ -24,7 +24,7 @@ import {
   type BobPlacementOptions,
 } from './paired-options.ts';
 
-const { CpModel, CpSat, LinearExpr, sum, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpModel, CpSat, LinearExpr, sum } = await import('cp-sat-wasm');
 const total = (values: IntVar[]) => LinearExpr.from(sum(values));
 export type BobPair = Pick<BobInserter, 'from' | 'to' | 'rates'>;
 
@@ -276,7 +276,6 @@ export async function solveBobPairedLayout(
   problem = itemOnlyBobProblem(problem);
   const options = { ...defaultBobOptions(problem), ...defaultBobPairOptions, ...settings };
   checkBobInput(problem, Infinity);
-  setCloudNoticeEnabled(false);
   const topology = buildBobPairings(problem, options);
   const paired = await CpSat.solve(topology.model, {
     numWorkers: bobSolverWorkers(),

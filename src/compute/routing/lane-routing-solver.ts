@@ -7,7 +7,7 @@ import {
   type LaneRoutingState,
 } from './lane-routing.ts';
 
-const { CpSat, CpSolverStatus, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpSat, CpSolverStatus } = await import('cp-sat-wasm');
 
 interface SolveOptions {
   /** By default, the grid width is an upper bound. */
@@ -64,7 +64,6 @@ export async function solveLaneRouting(
     ? maxWidth
     : Math.max(1, ...interfaces.filter((e) => e.x < maxWidth).map((e) => e.x + 1));
   const timedOutWidths: number[] = [];
-  setCloudNoticeEnabled(false);
   for (let width = firstWidth; width <= maxWidth; width++) {
     signal?.throwIfAborted();
     onWidth?.(width);

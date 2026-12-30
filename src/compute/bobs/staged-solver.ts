@@ -15,7 +15,7 @@ import {
   type BobResult,
 } from './types.ts';
 
-const { CpSat, CpSolverStatus, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpSat, CpSolverStatus } = await import('cp-sat-wasm');
 
 const isStatus = (result: CpResult, status: keyof typeof CpSolverStatus) =>
   result.status === status || result.status === CpSolverStatus[status];
@@ -47,7 +47,6 @@ export async function solveBobLayout(
       attempts,
       message: `Item throughput requires at least ${data.minInserters} inserters; the selected bound is ${options.maxInserters}.`,
     };
-  setCloudNoticeEnabled(false);
   let minimumPerimeter = 0;
   let reserveRelays = false;
   let expandParallelSlots = false;

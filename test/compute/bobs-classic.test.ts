@@ -4,9 +4,8 @@ import { classicSwings } from '../../src/compute/bobs/geometry.ts';
 import { validateBobLayout } from '../../src/compute/bobs/validate.ts';
 import type { BobProblem } from '../../src/compute/bobs/types.ts';
 
-const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpSat } = await import('cp-sat-wasm');
 
-setCloudNoticeEnabled(false);
 const simple: BobProblem = {
   machines: [
     {

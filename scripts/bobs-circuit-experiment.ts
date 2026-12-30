@@ -5,7 +5,7 @@ import { solveBobLayout } from '../src/compute/bobs/staged-solver.ts';
 import { validateBobLayout } from '../src/compute/bobs/validate.ts';
 import { defaultBobOptions, type BobProblem, type Point } from '../src/compute/bobs/types.ts';
 
-const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpSat } = await import('cp-sat-wasm');
 
 const problem: BobProblem = {
   machines: [
@@ -27,7 +27,6 @@ const problem: BobProblem = {
   inputs: ['item:copper-plate', 'item:iron-plate'],
   outputs: ['item:electronic-circuit'],
 };
-setCloudNoticeEnabled(false);
 const data = bobTransportData(problem);
 const options = {
   ...defaultBobOptions(problem),

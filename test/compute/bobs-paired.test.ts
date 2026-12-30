@@ -11,7 +11,7 @@ import { defaultBobOptions, type BobProblem } from '../../src/compute/bobs/types
 import { bobTransportData } from '../../src/compute/bobs/problem-data.ts';
 import { validateBobLayout } from '../../src/compute/bobs/validate.ts';
 
-const { CpSat, setCloudNoticeEnabled } = await import('cp-sat-wasm');
+const { CpSat } = await import('cp-sat-wasm');
 
 const simple: BobProblem = {
   machines: [
@@ -33,7 +33,6 @@ const options = {
   maxHeight: 6,
   maxTimeInSeconds: 2,
 };
-setCloudNoticeEnabled(false);
 
 describe('Bob fixed pairings', () => {
   it('balances gross fan-in and fan-out before considering geometry', async () => {

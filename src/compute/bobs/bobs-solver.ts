@@ -18,14 +18,7 @@ export { solveBobLayout } from './staged-solver.ts';
 export { solveBobPairedLayout } from './paired-solver.ts';
 import { itemOnlyBobProblem } from './item-problem.ts';
 
-const {
-  CpModel,
-  sum: linearSum,
-  LinearExpr,
-  CpSat,
-  CpSolverStatus,
-  setCloudNoticeEnabled,
-} = await import('cp-sat-wasm');
+const { CpModel, sum: linearSum, LinearExpr, CpSat, CpSolverStatus } = await import('cp-sat-wasm');
 
 type Rect = { x: IntVar; y: IntVar; width: IntVar; height: IntVar; present: BoolVar };
 
@@ -327,7 +320,6 @@ export async function solveClassicLayout(
   const options = { ...defaultBobOptions(problem), ...defaultClassicOptions(), ...settings };
   const built = buildClassicModel(problem, options);
   signal?.throwIfAborted();
-  setCloudNoticeEnabled(false);
   const result = await CpSat.solve(built.model, {
     numWorkers: options.numWorkers,
     maxTimeInSeconds: options.maxTimeInSeconds,
