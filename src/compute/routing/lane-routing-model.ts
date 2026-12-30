@@ -40,7 +40,10 @@ export function buildLaneModel(
   const placements: { active: BoolVar; read: (solution: CpResult) => LaneRoutingEntity }[] = [];
   const tiles = new Map<number, Tile>();
   const key = ({ x, y }: Position) => x + (width + 2) * y;
-  const at = (position: Position) => tiles.get(key(position));
+  const at = (position: Position) =>
+    position.x >= -1 && position.x <= width && position.y >= 0 && position.y < height
+      ? tiles.get(key(position))
+      : undefined;
   const port = (): Port => ({ item: model.newIntVar(1, items.length), incoming: [], outgoing: [] });
   const pair = () => ({ left: port(), right: port() });
   function addTile(position: Position, fixed?: LaneRoutingEntity) {

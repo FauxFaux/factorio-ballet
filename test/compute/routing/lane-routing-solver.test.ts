@@ -75,6 +75,22 @@ describe('solveLaneRouting', () => {
     expect(result).toMatchObject({ status: 'optimal', layout: { width: 3 }, cost: 3 });
   });
 
+  it.each([false, true])('routes mixed directions with fixed width %s', async (fixedWidth) => {
+    const board = interfaces({ 0: 'AB' }, { 0: 'AB' }, 3);
+    const westbound = interfaces({ 1: 'CD' }, { 1: 'CD' }, 3).entities.map(
+      (entity): LaneRoutingEntity => ({ ...entity, x: 2 - entity.x, direction: 12 }),
+    );
+    board.entities.push(...westbound);
+    const width = fixedWidth ? 3 : 1;
+    const result = await solveLaneRouting({ ...board, height: 2 }, { fixedWidth });
+    expect(result).toMatchObject({ status: 'optimal', layout: { width }, cost: width * 2 });
+    if (!('layout' in result)) throw new Error(result.message);
+    expect(result.layout.entities.slice(0, 4)).toEqual(
+      board.entities.map((entity) => (entity.x === 3 ? { ...entity, x: width } : entity)),
+    );
+    expect(analyzeLaneRouting(result.layout.entities).satisfied).toBe(true);
+  });
+
   it('preserves in-grid interfaces and replaces existing routing', async () => {
     const board = interfaces({ 0: 'A_' }, { 0: 'A_' });
     board.entities[0].x = 1;

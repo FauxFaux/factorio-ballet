@@ -362,13 +362,14 @@ direction banks and rearrangements outside the lookup's lane or row bounds use t
 three-column sketch estimate. Each distinct lane identity is modeled as a distinct material;
 same-material filter behavior and exact placement of the transition remain unverified.
 
-Place eastbound sources at `x = -1` and sinks at `x = width`. These columns sit outside the routing
-area. **Solve** uses only the sources and sinks as constraints and replaces the routing on success.
-In-grid interfaces keep their positions and directions. Each occupied lane carries one full lane of
-one item. Source and sink counts must match for each item, including duplicates, and empty sink
-lanes must stay empty. A bus cut with two partial streams that could share a lane can therefore
-require more space in this model. Machine taps, inserter access and flow rates belong to the
-surrounding bus plan.
+Place eastbound sources at `x = -1` and sinks at `x = width`, and westbound sources at `x = width`
+and sinks at `x = -1`. These columns sit outside the routing area. Both directions can share the
+same routing area. **Solve** uses only the sources and sinks as constraints and replaces the routing
+on success. In-grid interfaces keep their positions and directions. Each occupied lane carries one
+full lane of one item. Source and sink counts must match for each item, including duplicates, and
+empty sink lanes must stay empty. A bus cut with two partial streams that could share a lane can
+therefore require more space in this model. Machine taps, inserter access and flow rates belong to
+the surrounding bus plan.
 
 ### Placement and flow
 
@@ -398,9 +399,9 @@ debugger's connectivity rules, without simulating item timing or backpressure.
 
 [`solveLaneRouting`](../../compute/routing/lane-routing-solver.ts) holds height and underground
 reach fixed. It tries widths in increasing order up to the grid width, moving the east boundary
-sinks with it. The debugger also offers a fixed-width solve. Within a width the provisional cost is
-1 per belt tile, 5 per underground pair and 8 per splitter, plus 1 per used bend and 1 per sideload.
-A bend carrying two lanes costs the same as one carrying a single lane.
+sources and sinks with it. The debugger also offers a fixed-width solve. Within a width the
+provisional cost is 1 per belt tile, 5 per underground pair and 8 per splitter, plus 1 per used bend
+and 1 per sideload. A bend carrying two lanes costs the same as one carrying a single lane.
 
 The [regression cases](../../../test/compute/routing/lane-routing-solver.test.ts) use height 5 and
 reach 4. Each pair gives the left and right lanes of an eastbound belt, with `_` for an empty lane.

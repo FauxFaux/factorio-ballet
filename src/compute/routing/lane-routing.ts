@@ -78,8 +78,12 @@ export function laneRoutingPlacementError(
   const footprint = laneRoutingFootprint(entity);
   for (const tile of footprint) {
     const boundary =
-      entity.direction === 4 &&
-      ((entity.kind === 'source' && tile.x === -1) || (entity.kind === 'sink' && tile.x === width));
+      (tile.x === -1 &&
+        ((entity.kind === 'source' && entity.direction === 4) ||
+          (entity.kind === 'sink' && entity.direction === 12))) ||
+      (tile.x === width &&
+        ((entity.kind === 'source' && entity.direction === 12) ||
+          (entity.kind === 'sink' && entity.direction === 4)));
     if (tile.y < 0 || tile.y >= height || (!boundary && (tile.x < 0 || tile.x >= width)))
       return 'The entity must fit in the grid or its matching boundary column.';
     if (

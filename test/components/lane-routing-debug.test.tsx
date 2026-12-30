@@ -86,6 +86,26 @@ describe('LaneRoutingDebug', () => {
     expect(screen.getByText('0 of 2 sink lanes satisfied. Layout unsatisfied.')).toBeTruthy();
   }, 10000);
 
+  it('places westbound interfaces, resizes the east source, and solves', async () => {
+    const user = userEvent.setup();
+    render(<Example />);
+    await user.click(screen.getByRole('button', { name: 'Debug belt lane routing' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Direction' }), '12');
+    await user.click(screen.getByRole('button', { name: 'Empty tile (5, 2)' }));
+    await user.click(screen.getByRole('button', { name: 'Sink' }));
+    await user.click(screen.getByRole('button', { name: 'Empty tile (-1, 2)' }));
+    const width = screen.getByRole('spinbutton', { name: 'Width' });
+    await user.clear(width);
+    await user.type(width, '3');
+    await user.click(screen.getByRole('button', { name: 'Apply grid' }));
+    expect(screen.getByRole('button', { name: 'Source at (3, 2)' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Solve' }));
+    await screen.findByText(/Minimum width 1 · Cost 1/, {}, { timeout: 5000 });
+    expect(screen.getByText('All sinks satisfied. All source lanes delivered.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Source at (1, 2)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sink at (-1, 2)' })).toBeTruthy();
+  }, 10000);
+
   it('draws consecutive bends as tangent quarter circles with separate inner and outer lanes', () => {
     const entities: LaneRoutingEntity[] = [
       { kind: 'source', x: 0, y: 0, direction: 4, items: { left: 'A', right: 'B' } },

@@ -169,6 +169,16 @@ describe('lane routing', () => {
     expect(laneRoutingPlacementError(splitter, [belt(0, 1)], 5, 5)).toBeTruthy();
     expect(laneRoutingPlacementError(endpoint('source', -1, 1, 'A', ''), [], 5, 5)).toBeUndefined();
     expect(laneRoutingPlacementError(endpoint('sink', 5, 1, 'A', ''), [], 5, 5)).toBeUndefined();
+    expect(
+      laneRoutingPlacementError(endpoint('source', 5, 1, 'A', '', 12), [], 5, 5),
+    ).toBeUndefined();
+    expect(
+      laneRoutingPlacementError(endpoint('sink', -1, 1, 'A', '', 12), [], 5, 5),
+    ).toBeUndefined();
+    expect(
+      laneRoutingPlacementError(endpoint('source', -1, 1, 'A', '', 12), [], 5, 5),
+    ).toBeTruthy();
+    expect(laneRoutingPlacementError(endpoint('sink', 5, 1, 'A', '', 12), [], 5, 5)).toBeTruthy();
     expect(laneRoutingPlacementError(belt(-1, 1), [], 5, 5)).toBeTruthy();
   });
 });

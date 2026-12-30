@@ -236,7 +236,9 @@ export function LaneRoutingDebug({
       return;
     }
     const nextEntities = entities.map((entity) =>
-      entity.kind === 'sink' && entity.x === width ? { ...entity, x: nextWidth } : entity,
+      (entity.kind === 'source' || entity.kind === 'sink') && entity.x === width
+        ? { ...entity, x: nextWidth }
+        : entity,
     );
     if (
       nextEntities.some((entity, index) =>
@@ -410,7 +412,7 @@ export function LaneRoutingDebug({
               : mode === 'splitter'
                 ? 'Place the left belt of a splitter. The second belt extends to the right in its travel direction.'
                 : mode === 'source' || mode === 'sink'
-                  ? 'Place an interface. Leave an item blank for an empty lane. The outside columns accept east-facing sources and sinks.'
+                  ? 'Place an interface. Leave an item blank for an empty lane. Choose east or west travel for interfaces in the outside columns.'
                   : mode === 'belt'
                     ? 'Choose a direction, then click or drag across empty tiles to paint belts.'
                     : 'Choose a direction and place the entity on an empty tile.'}
