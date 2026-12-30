@@ -13,10 +13,7 @@ import {
   analyzeLaneRouting,
   type LaneRoutingEntity,
 } from '../../src/compute/routing/lane-routing.ts';
-import {
-  LaneRoutingDebugButton,
-  RoutingDebugButton,
-} from '../../src/components/routing-debug-button.tsx';
+import { PageToggleButton } from '../../src/components/page-toggle-button.tsx';
 import type { UrlState } from '../../src/boot/url-handler.tsx';
 import { packEnvelope, parseEnvelope } from '../../src/boot/url-envelope.ts';
 import { field } from '../../src/ts.ts';
@@ -34,8 +31,8 @@ function Example() {
   });
   return (
     <>
-      <LaneRoutingDebugButton uss={uss} />
-      <RoutingDebugButton uss={uss} />
+      <PageToggleButton uss={uss} page="lr" />
+      <PageToggleButton uss={uss} page="rd" />
       {uss[0].lr && <LaneRoutingDebug state={field(uss, 'lr')} />}
       <output aria-label="URL state">{JSON.stringify(uss[0])}</output>
     </>

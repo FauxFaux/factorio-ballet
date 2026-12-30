@@ -9,20 +9,17 @@ import type { UrlState } from './boot/url-handler.tsx';
 import { CellList } from './components/cell-list.tsx';
 import { DebugButton } from './components/debug-button.tsx';
 import { FromAir } from './components/from-air.tsx';
-import { FromAirButton } from './components/from-air-button.tsx';
+import { PageToggleButton } from './components/page-toggle-button.tsx';
 const { ImportButton } = await import('./components/import-button.tsx');
 import { ModuleBar } from './components/module.tsx';
 import { ProgressSlider } from './components/progress-slider.tsx';
 import { RecipeList } from './components/recipe-list.tsx';
 import { UnlitFilter } from './components/unlit-module-icon.tsx';
 import { RecipeSuggestions } from './components/recipe-suggestions/recipe-suggestions.tsx';
-import { RailBlueprintButton } from './components/rail-blueprint-button.tsx';
 import { RailBlueprints } from './components/rail-blueprints.tsx';
-import { KernelDebugButton } from './components/kernel-debug-button.tsx';
 import { KernelDebug, kernelCustomStateFor } from './components/kernel-debug.tsx';
 import { RoutingDebug } from './components/routing-debug.tsx';
 import { LaneRoutingDebug } from './components/lane-routing-debug.tsx';
-import { LaneRoutingDebugButton, RoutingDebugButton } from './components/routing-debug-button.tsx';
 import { SwitchVersion } from './components/switch-version.tsx';
 import { useDataset } from './dataset/context.tsx';
 
@@ -110,11 +107,11 @@ export function App({ uss }: { uss: State<UrlState> }) {
               }
             />
             <DebugButton uss={uss} />
-            <FromAirButton uss={uss} />
-            <RailBlueprintButton uss={uss} />
-            <KernelDebugButton uss={uss} />
-            <RoutingDebugButton uss={uss} />
-            <LaneRoutingDebugButton uss={uss} />
+            <PageToggleButton uss={uss} page="fa" />
+            <PageToggleButton uss={uss} page="rb" />
+            <PageToggleButton uss={uss} page="kd" />
+            <PageToggleButton uss={uss} page="rd" />
+            <PageToggleButton uss={uss} page="lr" />
           </div>
         </div>
       </header>

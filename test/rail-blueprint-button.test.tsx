@@ -4,7 +4,7 @@ import { screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'preact/hooks';
 import { describe, expect, it } from 'vitest';
-import { RailBlueprintButton } from '../src/components/rail-blueprint-button.tsx';
+import { PageToggleButton } from '../src/components/page-toggle-button.tsx';
 import type { UrlState } from '../src/boot/url-handler.tsx';
 import { render } from './render-with-dataset.tsx';
 
@@ -14,7 +14,7 @@ function RailBlueprintButtonExample() {
   const uss = useState(initialState);
   return (
     <>
-      <RailBlueprintButton uss={uss} />
+      <PageToggleButton uss={uss} page="rb" />
       <output>{uss[0].rb?.join(',') ?? 'normal'}</output>
     </>
   );

@@ -1,4 +1,4 @@
-.routing-debug-button {
+.page-toggle-button {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 2px 6px;
@@ -10,11 +10,11 @@
   cursor: pointer;
 }
 
-.routing-debug-button:hover {
+.page-toggle-button:hover {
   background: var(--accent-bg);
 }
 
-.routing-debug-button-icon {
+.page-toggle-button-icon {
   display: inline-block;
   width: 0.8889rem;
   height: 0.8889rem;
@@ -22,10 +22,16 @@
   vertical-align: -0.1em;
 }
 
-.routing-debug-button-icon > span {
+.page-toggle-button-icon > span {
   display: block;
   width: 1.7778rem;
   height: 1.7778rem;
   transform: scale(0.5);
   transform-origin: top left;
+}
+
+.page-toggle-button-image {
+  display: block;
+  width: 1rem;
+  height: 1rem;
 }

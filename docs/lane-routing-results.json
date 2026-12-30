@@ -1,0 +1,2043 @@
+[
+  {
+    "name": "single-straight",
+    "input": "A_ .. ..",
+    "output": "A_ .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.14800330200000003,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 1
+  },
+  {
+    "name": "single-flip",
+    "input": "A_ .. ..",
+    "output": "_A .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.04877082200000001,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 2,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "",
+            "right": "A"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "A",
+          "filterOutput": "right"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 12
+  },
+  {
+    "name": "single-shift",
+    "input": "A_ .. ..",
+    "output": ".. .. A_",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.008421786999999995,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 5
+  },
+  {
+    "name": "single-shift-flip",
+    "input": "A_ .. ..",
+    "output": ".. .. _A",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.007955659999999967,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "",
+            "right": "A"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 8,
+          "kind": "underground-input"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 8,
+          "kind": "underground-output"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 8
+  },
+  {
+    "name": "merge-adjacent",
+    "input": "A_ B_ ..",
+    "output": "AB .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.009922018999999978,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 1,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 4
+  },
+  {
+    "name": "merge-gap",
+    "input": "A_ .. B_",
+    "output": "AB .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.00991542499999997,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 5
+  },
+  {
+    "name": "merge-wide-gap",
+    "input": "A_ .. .. .. B_",
+    "output": "AB .. .. .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.021726590999999986,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 5,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 4,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 7
+  },
+  {
+    "name": "merge-reversed",
+    "input": "A_ .. B_",
+    "output": "BA .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.08978726599999999,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 3,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": "A"
+          }
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "A",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 17
+  },
+  {
+    "name": "merge-opposite-lanes",
+    "input": "A_ .. _B",
+    "output": "AB .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.00780786599999999,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "",
+            "right": "B"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 5
+  },
+  {
+    "name": "merge-middle",
+    "input": "A_ .. B_",
+    "output": ".. AB ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.007302774,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 1,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 1,
+          "y": 1,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 7
+  },
+  {
+    "name": "swap-rows",
+    "input": "A_ .. B_",
+    "output": "B_ .. A_",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.06600981399999994,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 3,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 3,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "A",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 18
+  },
+  {
+    "name": "swap-rows-and-lanes",
+    "input": "A_ .. B_",
+    "output": "_B .. _A",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "infeasible"
+      },
+      {
+        "width": 4,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.15386298399999998,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 4,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "",
+            "right": "B"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "",
+            "right": "A"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 12,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "underground-input"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "direction": 4,
+          "kind": "underground-output"
+        },
+        {
+          "x": 3,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 21
+  },
+  {
+    "name": "two-flips",
+    "input": "A_ .. B_",
+    "output": "_A .. _B",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.05524533199999996,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 3,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "",
+            "right": "A"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 3,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "",
+            "right": "B"
+          }
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "B",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 21
+  },
+  {
+    "name": "swap-packed",
+    "input": "AB .. ..",
+    "output": "BA .. ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "infeasible"
+      },
+      {
+        "width": 4,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.22139439300000002,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 4,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": "A"
+          }
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "A",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 1,
+          "direction": 12,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 23
+  },
+  {
+    "name": "split",
+    "input": "AB .. ..",
+    "output": "A_ .. B_",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.025912702999999964,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 2,
+      "height": 3,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "B",
+          "filterOutput": "right"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 14
+  },
+  {
+    "name": "three",
+    "input": "A_ B_ C_ ..",
+    "output": "CA .. B_ ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.11057652599999994,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 3,
+      "height": 4,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 1,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "C",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "C",
+            "right": "A"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 3,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": ""
+          }
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "A",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "B",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 23
+  },
+  {
+    "name": "four",
+    "input": "AB .. CD .. ..",
+    "output": ".. BC .. AD ..",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "infeasible"
+      },
+      {
+        "width": 4,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.771363235,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 4,
+      "height": 5,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "C",
+            "right": "D"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 1,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": "C"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 3,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "D"
+          }
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "B",
+          "filterOutput": "left"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "C",
+          "filterOutput": "left"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 3,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 35
+  },
+  {
+    "name": "five",
+    "input": "AB .. CD .. E_",
+    "output": "EA .. BC .. D_",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "infeasible"
+      },
+      {
+        "width": 4,
+        "status": "infeasible"
+      },
+      {
+        "width": 5,
+        "status": "infeasible"
+      },
+      {
+        "width": 6,
+        "status": "unknown"
+      },
+      {
+        "width": 7,
+        "status": "feasible"
+      }
+    ],
+    "elapsedSeconds": 11.889798852,
+    "status": "feasible",
+    "minimumWidthProven": false,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 7,
+      "height": 5,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "C",
+            "right": "D"
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 4,
+          "direction": 4,
+          "items": {
+            "left": "E",
+            "right": ""
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 7,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "E",
+            "right": "A"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 7,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": "C"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 7,
+          "y": 4,
+          "direction": 4,
+          "items": {
+            "left": "D",
+            "right": ""
+          }
+        },
+        {
+          "x": 4,
+          "y": 1,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "B",
+          "filterOutput": "right"
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "direction": 8,
+          "kind": "splitter",
+          "filter": "D",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 4,
+          "kind": "underground-input"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "direction": 0,
+          "kind": "underground-output"
+        },
+        {
+          "x": 3,
+          "y": 1,
+          "direction": 4,
+          "kind": "underground-output"
+        },
+        {
+          "x": 5,
+          "y": 1,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 5,
+          "y": 2,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 6,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "direction": 0,
+          "kind": "underground-input"
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 6,
+          "y": 3,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 4,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 2,
+          "y": 4,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 4,
+          "direction": 4,
+          "kind": "underground-input"
+        },
+        {
+          "x": 4,
+          "y": 4,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 5,
+          "y": 4,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 6,
+          "y": 4,
+          "direction": 4,
+          "kind": "underground-output"
+        }
+      ]
+    },
+    "cost": 67
+  },
+  {
+    "name": "six",
+    "input": "AB .. CD .. EF",
+    "output": "AD .. BE .. CF",
+    "attempts": [
+      {
+        "width": 1,
+        "status": "infeasible"
+      },
+      {
+        "width": 2,
+        "status": "infeasible"
+      },
+      {
+        "width": 3,
+        "status": "infeasible"
+      },
+      {
+        "width": 4,
+        "status": "optimal"
+      }
+    ],
+    "elapsedSeconds": 0.4749716979999994,
+    "status": "optimal",
+    "minimumWidthProven": true,
+    "timedOutWidths": [],
+    "layout": {
+      "width": 4,
+      "height": 5,
+      "undergroundReach": 4,
+      "entities": [
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "B"
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "C",
+            "right": "D"
+          }
+        },
+        {
+          "kind": "source",
+          "x": -1,
+          "y": 4,
+          "direction": 4,
+          "items": {
+            "left": "E",
+            "right": "F"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 0,
+          "direction": 4,
+          "items": {
+            "left": "A",
+            "right": "D"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 2,
+          "direction": 4,
+          "items": {
+            "left": "B",
+            "right": "E"
+          }
+        },
+        {
+          "kind": "sink",
+          "x": 4,
+          "y": 4,
+          "direction": 4,
+          "items": {
+            "left": "C",
+            "right": "F"
+          }
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "B",
+          "filterOutput": "right"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "C",
+          "filterOutput": "right"
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "direction": 4,
+          "kind": "splitter",
+          "filter": "E",
+          "filterOutput": "left"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 1,
+          "direction": 8,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 3,
+          "direction": 0,
+          "kind": "belt"
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 1,
+          "y": 4,
+          "direction": 4,
+          "kind": "belt"
+        },
+        {
+          "x": 3,
+          "y": 4,
+          "direction": 4,
+          "kind": "belt"
+        }
+      ]
+    },
+    "cost": 42
+  }
+]

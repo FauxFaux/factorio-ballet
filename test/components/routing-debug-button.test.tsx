@@ -6,7 +6,7 @@ import { field } from '../../src/ts.ts';
 import { useState } from 'preact/hooks';
 import { describe, expect, it } from 'vitest';
 import { render } from '../render-with-dataset.tsx';
-import { RoutingDebugButton } from '../../src/components/routing-debug-button.tsx';
+import { PageToggleButton } from '../../src/components/page-toggle-button.tsx';
 import { RoutingDebug } from '../../src/components/routing-debug.tsx';
 import type { UrlState } from '../../src/boot/url-handler.tsx';
 import { packEnvelope, parseEnvelope } from '../../src/boot/url-envelope.ts';
@@ -25,7 +25,7 @@ function RoutingDebugExample() {
   });
   return (
     <>
-      <RoutingDebugButton uss={uss} />
+      <PageToggleButton uss={uss} page="rd" />
       {uss[0].rd && <RoutingDebug state={field(uss, 'rd')} />}
       <output>{JSON.stringify(uss[0])}</output>
     </>

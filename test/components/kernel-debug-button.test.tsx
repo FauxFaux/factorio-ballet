@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 
-import { render, screen } from '@testing-library/preact';
+import { screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'preact/hooks';
 import { describe, expect, it } from 'vitest';
-import { KernelDebugButton } from '../../src/components/kernel-debug-button.tsx';
+import { PageToggleButton } from '../../src/components/page-toggle-button.tsx';
 import type { UrlState } from '../../src/boot/url-handler.tsx';
+import { render } from '../render-with-dataset.tsx';
 
 const initialState: UrlState = { v: 1, cs: '', gp: 0, cl: [], ci: 0, mo: {} };
 
@@ -13,7 +14,7 @@ function KernelDesignButtonExample() {
   const uss = useState(initialState);
   return (
     <>
-      <KernelDebugButton uss={uss} />
+      <PageToggleButton uss={uss} page="kd" />
       <output>{uss[0].kd ? 'kernel design' : 'normal'}</output>
     </>
   );
