@@ -1,4 +1,8 @@
 import './lane-routing-debug.css';
+import {
+  laneRoutingCaseBoard,
+  laneRoutingExamples,
+} from '../compute/routing/lane-routing-width.ts';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { BeltDirection, BeltLane, BeltLaneRef, SplitterLine } from '../bp/belt-model.ts';
 import type { Position } from '../bp/decode.ts';
@@ -137,6 +141,8 @@ export function LaneRoutingDebug({
   });
   const [error, setError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
+  const examples = useMemo(laneRoutingExamples, []);
+  const [exampleId, setExampleId] = useState('3-median');
   const result = useMemo(
     () => analyzeLaneRouting(entities, undergroundReach),
     [entities, undergroundReach],
@@ -255,6 +261,41 @@ export function LaneRoutingDebug({
     <section class="lane-routing-debug" aria-labelledby="lane-routing-title">
       <h2 id="lane-routing-title">Belt lane routing debug</h2>
       <div class="lane-routing-controls">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const example = examples.find(({ id }) => id === exampleId);
+            if (!example) return;
+            const board = laneRoutingCaseBoard(example.routing);
+            chooseMode('select');
+            setCopyStatus('');
+            setSize({
+              width: String(board.width),
+              height: String(board.height),
+              reach: String(board.undergroundReach),
+            });
+            setSettings(board);
+          }}
+        >
+          <fieldset class="lane-routing-editor">
+            <legend>Lookup examples</legend>
+            <label>
+              Example
+              <select
+                value={exampleId}
+                onChange={(event) => setExampleId(event.currentTarget.value)}
+              >
+                {examples.map(({ id, lanes, kind, routing }) => (
+                  <option key={id} value={id}>
+                    {lanes} {lanes === 1 ? 'lane' : 'lanes'} · {kind} · {routing.width}{' '}
+                    {routing.width === 1 ? 'tile' : 'tiles'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit">Load example</button>
+          </fieldset>
+        </form>
         <form
           onSubmit={(event) => {
             event.preventDefault();

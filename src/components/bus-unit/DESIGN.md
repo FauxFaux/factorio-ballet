@@ -302,20 +302,65 @@ Nullius iron sheet assembler feeding an adjacent belt assembler can avoid starti
 when the preceding motor assembler frees a plastic lane for reuse. Each belt tap or direct transfer
 costs 0.2, so replacing two belt taps with one direct transfer saves one inserter. Additional
 charges are 0.4 per long tap, 0.7 per near drop, 4 per rearrangement station, 2 per moved lane and
-12 per crossing. These are relative complexity weights. The depicted rearrangement space is one
-machine width. Carrying an extra belt and using a long inserter is therefore much cheaper than
-crossing another track. Access-budget violations cost 100 each and take priority when choosing a
-local lane placement. The overall order score combines the baseline and mean cost at 1×, 1.5×, 2×,
-3× and 6×, with a preference for fewer machine runs and repeated whole-cell blocks. The diagram lets
-the user inspect the lane layout at each multiplier with fresh lane allocations for the same
-placement. The model estimates transport and access complexity. Physical inserter throughput, exact
-belt geometry and underground routing remain outside the sketch.
+12 per crossing. These are relative complexity weights. The depicted rearrangement space uses the
+precomputed routing widths below. Carrying an extra belt and using a long inserter is therefore much
+cheaper than crossing another track. Access-budget violations cost 100 each and take priority when
+choosing a local lane placement. The overall order score combines the baseline and mean cost at 1×,
+1.5×, 2×, 3× and 6×, with a preference for fewer machine runs and repeated whole-cell blocks. The
+diagram lets the user inspect the lane layout at each multiplier with fresh lane allocations for the
+same placement. The model estimates transport and access complexity. Physical inserter throughput
+and exact belt geometry remain outside the sketch.
 
 ## Solving a lane rearrangement
 
 The [belt lane debugger](../lane-routing-debug.tsx) can solve one rearrangement in isolation. The
-bus search and `bus-unit-plan` export still use the sketch's three-column allowance for each
-rearrangement. Some transitions need more space, even with three or fewer belts.
+bus search and `bus-unit-plan` export use the
+[precomputed width table](../../assets/lane-routing-widths.json) to reserve space at a cut. It
+covers one to five distinct continuing lanes, each on one of three belt rows (rows 2–4, counted from
+one). Row 1 is available for routing, and underground reach is four hidden tiles. Labels are
+assigned in source-slot order, so arbitrary lane identities share the same lookup. There are 36,
+450, 2,400, 5,400 and 4,320 input/output combinations for each lane count, respectively, including
+unchanged interfaces (zero additional columns).
+
+The [generator](../../../scripts/experiment-lane-routing.ts) first solves elementary lane exchanges
+and whole-belt exchanges, then composes validated routes across straight interface columns. Shortest
+paths supply feasible upper bounds for all permutations. Optional direct refinement tries smaller
+widths for the composed routes. The table therefore gives space estimates, with some widths larger
+than the true minimum. The cache stores directly solved widths; zero in that cache means no solution
+was found within the allotted budget. Rebuild from the saved direct widths with
+`node scripts/experiment-lane-routing.ts`. The bus sketch keeps the four-row lookup. The
+experimental [height-five](../../assets/lane-routing-widths-h5.json) and
+[height-six](../../assets/lane-routing-widths-h6.json) lookups keep the same interface rows and add
+one and two outer routing rows respectively. Their generator inherits the preceding height's
+validated upper bounds. At height five the interfaces are centered, so reflecting a route also gives
+an upper bound for its mirrored lane permutation. Each remaining bound above one column is probed
+with bounded fixed-width solves, followed by a longer refinement pass on selected small
+permutations. A timeout preserves the best known feasible bound. A zero in the taller direct caches
+records an attempted case without a new narrower solution.
+
+The following are median and maximum column bounds for cuts that actually move lanes.
+
+| Continuing lanes | Moving combinations | Height 4 median / max | Height 5 median / max | Height 6 median / max |
+| ---------------- | ------------------- | --------------------- | --------------------- | --------------------- |
+| 1                | 30                  | 1 / 2                 | 1 / 2                 | 1 / 2                 |
+| 2                | 435                 | 2 / 5                 | 2 / 4                 | 2 / 4                 |
+| 3                | 2,380               | 4 / 7                 | 3 / 6                 | 3 / 6                 |
+| 4                | 5,385               | 6 / 12                | 5 / 9                 | 5 / 9                 |
+| 5                | 4,314               | 9 / 16                | 7 / 11                | 7 / 11                |
+
+Height five improves 7,844 of the 12,606 bounds from height four. Height six improves another 2,577
+bounds compared with height five. Including unchanged interfaces, the counts fitting within three
+columns are 2,417, 3,738 and 3,972 respectively. Rebuild the taller lookups in order with
+`LANE_ROUTING_HEIGHT=5 node scripts/experiment-lane-routing.ts` and
+`LANE_ROUTING_HEIGHT=6 node scripts/experiment-lane-routing.ts`.
+
+For each bank, use all continuing lane slots before and after the cut, including stationary lanes.
+Read a westbound bank from east to west. Both banks share the same gap, so use their maximum width.
+The machine positions, shaded gap and belt-span score use that width. A solved gap links to the
+width-determining bank’s normalized interfaces in the debugger, opening a separate tab. Mixed
+direction banks and rearrangements outside the lookup's lane or row bounds use the original
+three-column sketch estimate. Each distinct lane identity is modeled as a distinct material;
+same-material filter behavior and exact placement of the transition remain unverified.
 
 Place eastbound sources at `x = -1` and sinks at `x = width`. These columns sit outside the routing
 area. **Solve** uses only the sources and sinks as constraints and replaces the routing on success.

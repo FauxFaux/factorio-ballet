@@ -126,3 +126,14 @@
   font: 10px var(--mono);
   fill: var(--text);
 }
+
+.bus-unit-routing-label {
+  font: 10px var(--mono);
+  fill: var(--text-h);
+  pointer-events: none;
+}
+
+.bus-unit-diagram a:hover .bus-unit-routing-label,
+.bus-unit-diagram a:focus-visible .bus-unit-routing-label {
+  text-decoration: underline;
+}

@@ -1,4 +1,5 @@
 import { isItem, type ResourceId } from '../../types.ts';
+import { laneRoutingCase } from '../routing/lane-routing-width.ts';
 import { splitFluidCount } from './fluids.ts';
 import {
   placeMachines,
@@ -71,6 +72,8 @@ export interface BusStep extends Position {
   north: BusLane[];
   south: BusLane[];
   rearrange: boolean;
+  /** Tiles reserved before this machine for lane routing. */
+  rearrangementWidth: number;
 }
 
 export interface BusEstimate extends Costs {
@@ -164,6 +167,7 @@ export function estimateBus(
       north: banks.tracks.filter((lane) => lane.side === 'north'),
       south: banks.tracks.filter((lane) => lane.side === 'south'),
       rearrange: false,
+      rearrangementWidth: 0,
     });
     previous = banks.tracks;
   }
@@ -176,14 +180,17 @@ export function estimateBus(
   let insertions = placement.transfers.length;
   let lengthCost = 0;
   let movedLanes = 0;
+  let routingColumns = 0;
   const bankEnds = { north: 0, south: 0 };
   for (const [i, step] of steps.entries()) {
     const tracks = [...step.north, ...step.south];
     for (const lane of tracks) lane.previous = previousSlots.get(lane.id);
     const banks = measureBanks(tracks, faceLimits(step));
     assignTapOffsets(step);
-    step.rearrange = banks.relocations > 0;
-    step.x += result.relocations * 3 + (step.rearrange ? 3 : 0);
+    step.rearrangementWidth = rearrangementWidth(tracks);
+    step.rearrange = step.rearrangementWidth > 0;
+    routingColumns += step.rearrangementWidth;
+    step.x += routingColumns;
     result.width = Math.max(result.width, step.x + 3);
     result.lanes = Math.max(result.lanes, banks.lanes);
     result.northWidth = Math.max(result.northWidth, banks.northWidth);
@@ -515,6 +522,29 @@ function tapCost(lane: LaneRates, slot: number): number {
     (lane.tap === 'output' && slot % 2 === 0 ? costWeights.nearDrop : 0) +
     (slot >= reachableLanes ? costWeights.outside : 0)
   );
+}
+
+/** Describe each bank that moves continuing lanes, in its direction of travel. */
+export function busLaneRoutingCases(tracks: BusLane[]) {
+  return sides.flatMap((side) => {
+    const continuing = tracks.filter((lane) => lane.side === side && lane.previous !== undefined);
+    if (continuing.every((lane) => lane.previous === lane.slot)) return [];
+    const returning = continuing[0].returning;
+    const routing = continuing.some((lane) => lane.returning !== returning)
+      ? undefined
+      : laneRoutingCase(
+          continuing.map((lane) => ({
+            from: returning ? lane.slot : lane.previous!,
+            to: returning ? lane.previous! : lane.slot,
+          })),
+        );
+    return [{ side, routing, width: routing?.width ?? 3 }];
+  });
+}
+
+/** Both banks share the same horizontal gap. */
+function rearrangementWidth(tracks: BusLane[]): number {
+  return Math.max(0, ...busLaneRoutingCases(tracks).map(({ width }) => width));
 }
 
 function measureBanks(tracks: BusLane[], limits?: Record<Side, number>): Banks {

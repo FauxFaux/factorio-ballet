@@ -13,6 +13,10 @@ import {
   analyzeLaneRouting,
   type LaneRoutingEntity,
 } from '../../src/compute/routing/lane-routing.ts';
+import {
+  laneRoutingCaseBoard,
+  laneRoutingExamples,
+} from '../../src/compute/routing/lane-routing-width.ts';
 import { PageToggleButton } from '../../src/components/page-toggle-button.tsx';
 import type { UrlState } from '../../src/boot/url-handler.tsx';
 import { packEnvelope, parseEnvelope } from '../../src/boot/url-envelope.ts';
@@ -41,6 +45,30 @@ function Example() {
 
 describe('LaneRoutingDebug', () => {
   afterEach(cleanup);
+
+  it('loads a median or maximum lookup example into the editable board', async () => {
+    const user = userEvent.setup();
+    render(<Example />);
+    await user.click(screen.getByRole('button', { name: 'Debug belt lane routing' }));
+    const picker = screen.getByRole('combobox', { name: 'Example' });
+    expect(
+      screen.getAllByRole('option').filter((option) => option.textContent?.includes(' · ')),
+    ).toHaveLength(10);
+    const examples = laneRoutingExamples();
+    for (const id of ['3-median', '5-maximum']) {
+      await user.selectOptions(picker, id);
+      await user.click(screen.getByRole('button', { name: 'Load example' }));
+      const expected = laneRoutingCaseBoard(examples.find((example) => example.id === id)!.routing);
+      const state = JSON.parse(screen.getByRole('status', { name: 'URL state' }).textContent!);
+      expect(state.lr).toEqual(expected);
+      expect((screen.getByRole('spinbutton', { name: 'Width' }) as HTMLInputElement).value).toBe(
+        String(expected.width),
+      );
+      expect(
+        screen.getByRole('button', { name: 'Select / edit' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+    }
+  });
 
   it('solves from the interfaces and restores the previous board', async () => {
     const user = userEvent.setup();

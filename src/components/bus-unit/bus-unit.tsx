@@ -1,9 +1,12 @@
 import './bus-unit.css';
+import { packEnvelope } from '../../boot/url-envelope.ts';
+import { laneRoutingCaseBoard } from '../../compute/routing/lane-routing-width.ts';
 import { useMemo, useState } from 'preact/hooks';
 import { entryMachine, entryRecipe, type CellEntry } from '../../cell.ts';
 import {
   bankEnd,
   bankIndices,
+  busLaneRoutingCases,
   estimateBus,
   type BusEstimate,
 } from '../../compute/bus-unit/lanes.ts';
@@ -114,8 +117,8 @@ export function BusUnit({
           <p class="bus-unit-note">
             Arrows between machines show direct insertion. Hover for transfer rates. Stacked
             machines tap only the belts on their outer side. Dashed taps indicate longer reach and
-            hollow dots mark near-lane drops. Shaded transitions reserve three tiles for
-            rearrangement. ✓ checks access to four lanes per side and up to four output taps.
+            hollow dots mark near-lane drops. Select a solved transition to open its belt lane
+            routing case. ✓ checks access to four lanes per side and up to four output taps.
             Inserter throughput is unverified. Speed changes reallocate belts for the same layout.
             {result.problem.fluidLayouts &&
               ' Fluid arrows mark reserved pipe connections. Access checks include the remaining face tiles for item taps. Pipe routing and fluid throughput are omitted.'}
@@ -311,7 +314,7 @@ function BusDiagram({
   laneCapacity: number;
   repeats: number;
 }) {
-  const { data } = useDataset();
+  const { data, id: dataset } = useDataset();
   const { steps, transfers } = estimate;
   const stacked = steps.some((step) => step.side);
   const center =
@@ -441,12 +444,75 @@ function BusDiagram({
       {steps.map((step, index) => {
         const left = machineX(index);
         const y = machineY(index);
-        const start = left - (step.rearrange ? stepWidth : 0);
+        const start = left - step.rearrangementWidth * tile;
+        const cases = busLaneRoutingCases([...step.north, ...step.south]);
+        const solved = cases.every(({ routing }) => routing !== undefined);
+        const controlling = cases.find(
+          ({ routing, width }) => routing && width === step.rearrangementWidth,
+        );
+        const status = solved ? 'solved:' : 'estimated:';
+        const tileCount = `${step.rearrangementWidth} ${step.rearrangementWidth === 1 ? 'tile' : 'tiles'}`;
+        const label = `${status} ${tileCount}`;
+        const href =
+          controlling?.routing &&
+          `#${packEnvelope({
+            dataset,
+            v: 1,
+            cs: '',
+            gp: 0,
+            cl: [],
+            ci: 0,
+            mo: {},
+            lr: laneRoutingCaseBoard(controlling.routing),
+          })}`;
+        const labelX = (start + left) / 2;
+        const labelY = height / 2;
+        const rotateLabel = step.rearrangementWidth < (solved ? 3 : 4);
+        const compactLabel = step.rearrangementWidth === 1;
+        const lineSpacing = compactLabel ? 7 : 12;
+        const block = (
+          <>
+            <rect
+              x={start}
+              y="4"
+              width={step.rearrangementWidth * tile}
+              height={height - 8}
+              fill="var(--accent-bg)"
+            />
+            <text
+              class="bus-unit-routing-label"
+              x={labelX}
+              y={labelY}
+              text-anchor="middle"
+              dominant-baseline="middle"
+              style={compactLabel ? { fontSize: '7px' } : undefined}
+              transform={rotateLabel ? `rotate(-90 ${labelX} ${labelY})` : undefined}
+            >
+              <tspan x={labelX} y={labelY - lineSpacing / 2}>
+                {status}
+              </tspan>
+              <tspan x={labelX} y={labelY + lineSpacing / 2}>
+                {tileCount}
+              </tspan>
+            </text>
+          </>
+        );
         return (
           <g key={index}>
-            {step.rearrange && (
-              <rect x={start} y="4" width={stepWidth} height={height - 8} fill="var(--accent-bg)" />
-            )}
+            {step.rearrange &&
+              (href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  tabIndex={0}
+                  aria-label={`${label}, open ${controlling?.side} bank in belt lane routing debugger`}
+                >
+                  {block}
+                </a>
+              ) : (
+                block
+              ))}
             {index > 0 && repeats > 1 && index % (steps.length / repeats) === 0 && (
               <path
                 d={`M ${start} 4 V ${height - 4}`}

@@ -175,6 +175,18 @@ describe('bus lane allocation', () => {
         }
       }
     }
+    const routed = estimateBus(problem, grouped, 2, true);
+    expect(routed.steps.some((step) => step.rearrangementWidth === 1)).toBe(true);
+    let x = 0;
+    for (const step of routed.steps) {
+      x += step.rearrangementWidth;
+      expect(step.x).toBe(x);
+      x += 3;
+    }
+    expect(routed.width).toBe(x);
+    expect(
+      estimateBus(problem, grouped, 3, true).steps.some((step) => step.rearrangementWidth > 3),
+    ).toBe(true);
     expect(estimateBus(problem, grouped, 6).nearDrops).toBeGreaterThan(0);
   });
 

@@ -12,6 +12,8 @@ const { CpSat, CpSolverStatus } = await import('cp-sat-wasm');
 interface SolveOptions {
   /** By default, the grid width is an upper bound. */
   fixedWidth?: boolean;
+  /** Skip the layout cost objective when only a feasible width is needed. */
+  feasibilityOnly?: boolean;
   secondsPerWidth?: number;
   signal?: AbortSignal;
   onWidth?: (width: number) => void;
@@ -37,7 +39,13 @@ function laneItems(entities: LaneRoutingEntity[], kind: 'source' | 'sink') {
 /** Try the narrowest board first. A timeout at one width doesn't rule out a wider solution. */
 export async function solveLaneRouting(
   state: LaneRoutingState,
-  { fixedWidth = false, secondsPerWidth = 5, signal, onWidth }: SolveOptions = {},
+  {
+    fixedWidth = false,
+    feasibilityOnly = false,
+    secondsPerWidth = 5,
+    signal,
+    onWidth,
+  }: SolveOptions = {},
 ): Promise<LaneSolveResult> {
   signal?.throwIfAborted();
   const { width: maxWidth, height, undergroundReach } = { ...laneRoutingDefaults, ...state };
@@ -77,7 +85,7 @@ export async function solveLaneRouting(
         minimumWidthProven: !fixedWidth,
         timedOutWidths,
       };
-    const built = buildLaneModel(board, items);
+    const built = buildLaneModel(board, items, feasibilityOnly);
     const result = await CpSat.solve(built.model, {
       numWorkers: 1,
       linearizationLevel: 0,
@@ -105,7 +113,7 @@ export async function solveLaneRouting(
       minimumWidthProven: !fixedWidth && !timedOutWidths.length,
       timedOutWidths,
       layout,
-      cost: result.objectiveValue!,
+      cost: result.objectiveValue ?? 0,
     };
   }
   return timedOutWidths.length

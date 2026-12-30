@@ -33,6 +33,7 @@ interface Tile extends Position {
 export function buildLaneModel(
   { width, height, undergroundReach, entities }: Required<LaneRoutingState>,
   items: string[],
+  feasibilityOnly = false,
 ) {
   const model = new CpModel();
   const costs: LinearExprLike[] = [];
@@ -238,7 +239,7 @@ export function buildLaneModel(
         model.addEquality(sum(p.incoming), sum(p.outgoing));
       }
     }
-  model.minimize(sum(costs));
+  if (!feasibilityOnly) model.minimize(sum(costs));
   return {
     model,
     read: (solution: CpResult) => [
