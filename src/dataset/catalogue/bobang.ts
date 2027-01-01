@@ -7,6 +7,7 @@ import icons2Url from '../../assets/dataset/bobang/icons-2.avif';
 import icons3Url from '../../assets/dataset/bobang/icons-3.avif';
 import iconsUiUrl from '../../assets/dataset/bobang/icons-ui.avif';
 import { type IconMap, iconsFromSheet, preloadImage } from '../../data/icon-map.ts';
+import type { ProgressionData } from '../progression.ts';
 import type { DatasetInput } from '../types.ts';
 
 export async function bobAngs(): Promise<DatasetInput> {
@@ -33,7 +34,14 @@ export async function bobAngs(): Promise<DatasetInput> {
 
   setTimeout(preloadImages, 0);
 
-  return { staticData, iconMap, inserterPerformance: bobsInserterPerformance };
+  return {
+    staticData,
+    iconMap,
+    inserterPerformance: bobsInserterPerformance,
+    loadProgression: async () =>
+      (await import('../../assets/dataset/bobang/progression.json'))
+        .default as unknown as ProgressionData,
+  };
 }
 
 function preloadImages() {

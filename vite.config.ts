@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => ({
       shouldPreload: (output) =>
         !output.fileName.startsWith('assets/factoriolab-bobang-hash-') &&
         !output.fileName.startsWith('assets/bobs-solver-') &&
+        !output.fileName.startsWith('assets/progression-') &&
+        !(output.type === 'chunk' && output.facadeModuleId?.endsWith('/progression.json')) &&
         !(output.type === 'chunk' && output.facadeModuleId?.includes('/node_modules/cp-sat-wasm/')),
     }),
     injectIcons(),

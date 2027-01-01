@@ -20,8 +20,8 @@ comes from one specific pack:
 
 To regenerate the Space Age dataset, run
 `APP=~/ins/factorio/2.1.19 OUTPUT_DIR=src/assets/dataset/space-age node scripts/ingest-data.ts`.
-This writes `static.json` and the separate `recipes.json`. Copy that export's `icons.json` to the
-same directory and encode its existing `icons.png` as `icons.avif` with
+This writes `static.json`, the separate `recipes.json`, and `progression.json`. Copy that export's
+`icons.json` to the same directory and encode its existing `icons.png` as `icons.avif` with
 `avifenc -s 0 -q 50 --qalpha 20`; Space Age uses one sheet. Factorio 2.1 writes recipe `categories`
 and product `independent_probability`, `shared_probability`, and `extra_count_fraction`. The hidden
 generated recycling recipes are executable and must be kept.
@@ -538,7 +538,9 @@ bobinserters 3.0.0, ChangeInserterDropLane 1.3.0, EditorExtensions 2.6.1, flib 0
 and RampantFixed 2.3.8. Quality, Recycler, and Space Age were disabled. Export the assembler
 inventory slot order as described above, and run Factorio separately with `--dump-data`,
 `--dump-prototype-locale`, and `--dump-icon-sprites`; combining them only performs the first export.
-Then run `APP=~/ins/factorio/2.1.24 OUTPUT_DIR=src/assets/dataset/k2 node scripts/ingest-data.ts`.
+The matching K2 dump is now archived under `~/ins/factorio/2.1.24/sout-k2/`; the active
+`script-output/` contains Nullius. Run
+`APP=~/ins/factorio/2.1.24 SCRIPT_OUTPUT=sout-k2 OUTPUT_DIR=src/assets/dataset/k2 node scripts/ingest-data.ts`.
 Generate sprites using the raw-types tool above, copy `icons.json`, and encode `icons.png` with
 `avifenc -s 0 -q 50 --qalpha 20` as `icons.avif`. The sheet is 1088×1088.
 
@@ -554,3 +556,36 @@ through a scripted action. It gives uncharged batteries the progression of their
 modelling vehicle discharge. Neither source adds a factory-planning recipe. Starter repairs with
 `nullius-broken-*` IDs are excluded from ingestion and progression, along with their unreferenced
 broken items.
+
+## Milestone progression
+
+The normal ingest also emits a versioned `progression.json`. To add or refresh only this asset
+against an existing dataset, use the same raw export and set `OUTPUT_DIR` to that dataset:
+
+| Dataset       | APP                      | SCRIPT_OUTPUT |
+| ------------- | ------------------------ | ------------- |
+| Space Age     | `~/ins/factorio/2.1.19`  | Default       |
+| K2            | `~/ins/factorio/2.1.24`  | `sout-k2`     |
+| Nullius       | `~/ins/factorio/2.1.24`  | Default       |
+| Bob's/Angel's | `~/ins/factorio-2-73-ab` | Default       |
+
+Run `APP=... OUTPUT_DIR=src/assets/dataset/<dataset> node scripts/ingest-progression.ts`, with
+`SCRIPT_OUTPUT=sout-k2` for the archived K2 dump. Format after generation. The standalone ingest
+checks recipe catalogue coverage and records SHA-256 hashes of the raw dump and the two packed
+application assets (JSON parsed and reserialized, independent of whitespace). Each formatted
+progression asset must stay below 1 MB.
+
+`src/dataset/progression.ts` is the schema and `Dataset.loadProgression` is the lazy loader. The
+data joins to the ordinary dataset by prototype ID. Technologies retain direct prerequisites, all
+effects, fixed or formula research costs, triggers, and visibility/availability flags. Ordinary
+recipes retain initial availability, every unlocking technology, execution restrictions, and extra
+result data needed for batch accounting. Synthetic recipes continue to obtain availability from
+their executor and any required acquisition conditions. Labs retain accepted packs, speed, and pack
+drain rate. Placement mappings, surface properties, and rocket launch products are included.
+
+Nullius checkpoint rules are extracted from the matching mod archive's
+`nullius/scripts/checkpoint.lua` literal table, with the script hash recorded. The requirements use
+lifetime force statistics on Nauvis and only become eligible for completion after all prerequisites
+are researched. Weighted targets contribute to the same counter. Special scripted conditions are
+retained as unsupported requirements; checkpoint marker packs are not ordinary research costs. Hand
+gathering, starter repairs and starting kit extraction are outside this ingestion increment.

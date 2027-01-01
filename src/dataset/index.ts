@@ -23,6 +23,7 @@ export type DatasetId = string;
 
 /** The app-lifetime data selected before the planner boots. */
 export interface Dataset {
+  readonly loadProgression?: DatasetInput['loadProgression'];
   readonly id: DatasetId;
   readonly data: StaticData;
   readonly machinesByCategory: ReadonlyMap<string, readonly MachineMatch[]>;
@@ -43,6 +44,7 @@ export function createDataset(id: DatasetId, dsBuilder: DatasetInput): Dataset {
   return {
     id,
     data,
+    loadProgression: dsBuilder.loadProgression,
     machinesByCategory: buildMachinesByCategory(data),
     modulesByCategory: moduleIndex.byCategory,
     moduleCategories: moduleIndex.categories,

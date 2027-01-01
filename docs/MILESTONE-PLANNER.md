@@ -103,28 +103,29 @@ alone satisfy only placement. Four previously installed furnaces satisfy “have
 do not generate new placement events. If a planned smelting operation already needs these furnaces,
 reuse them. Do not order another four.
 
-Verify the real mod objective, count, eligible events and activation point against the matching mod
-scripts or a recorded game fixture before shipping a preset. The recipe confirms the item, not the
-objective rules. Model cumulative production, placement events and current installed count
-separately. Support counters that start only after a prerequisite. Preserve finite starter items and
-one-off repairs, including those filtered out of ordinary recipe search.
+The matching Nullius 2.1.3 script defines the furnace checkpoint as a net build count of four small
+furnaces, eligible after nullius-metallurgy-1. The combined objective above is a separate planner
+test. Verify eligible game events against a recorded game fixture before shipping a preset. Model
+cumulative production, placement events and current installed count separately. Support counters
+that start only after a prerequisite. Preserve finite starter items when supplied in the scenario.
+Treat hand gathering and one-off repairs as negligible setup work for the initial planner.
 
 ## Data needed before the UI can promise a result
 
 - Use `src/types.ts` and the active dataset for resource identity, recipes, durations, compatible
-  machines, speed and placing items. Extend ingestion following [INGEST](guides/INGEST.md). Load a
-  version-matched progression file on demand. Include initial recipe availability, technology
-  prerequisites, alternative unlocks, effects, research unit counts, pack amounts, time per unit,
-  trigger definitions, lab inputs, speed and placement mappings.
+  machines, speed and placing items. Extend ingestion following [INGEST](guides/INGEST.md). Load the
+  version-matched `progression.json` on demand using `Dataset.loadProgression`. Include initial
+  recipe availability, technology prerequisites, alternative unlocks, effects, research unit counts,
+  pack amounts, time per unit, trigger definitions, lab inputs, speed and placement mappings.
 - Inspect [the K2 extraction](../scripts/milestones/extract.ts) and
   [milestone model](../scripts/milestones/model.ts) for reusable prerequisite and costing logic.
   Keep [the existing reports](milestones/README.md) reproducible. Their fractional work totals and
   exclusions cannot supply a construction schedule. Neither `sciencePacks` nor
   `scripts/complexity.ts` is a substitute for the unlock graph.
-- Add dataset-specific rules for scripted goals, starting kits, repairs and acquisition actions such
-  as mining. Record whether hand crafts, imports or prior events count for each rule. Treat unknown
-  triggers as explicit blockers with an option to record actual completion. Validate references and
-  fixture provenance at ingestion.
+- Use the embedded progression rules for scripted goals and add further dataset-specific starting
+  kits and acquisition actions as needed. Record whether hand crafts, imports or prior events count
+  for each rule. Treat unknown triggers as explicit blockers with an option to record actual
+  completion. Validate references and fixture provenance at ingestion.
 
 ## From goals to operations
 
@@ -169,9 +170,10 @@ balanced steady flow cannot prove that the first batch can start.
 
 ## Delivery and checks
 
-1. **Data and fixtures.** Extract Space Age progression and lab data, verify Nullius rules and
-   starter state. Test shared prerequisites, alternative unlocks, trigger-only research and missing
-   references in `test/scripts/`.
+1. **Data and fixtures.** Progression and lab data are extracted for all four datasets. Nullius
+   checkpoint definitions are included, with unsupported special conditions identified. Verify
+   starter state separately. Test shared prerequisites, alternative unlocks, trigger-only research
+   and missing references in `test/scripts/`.
 2. **Fixed capacity first.** Implement the event ledger and independent replay checks. Test finite
    stock versus rate-limited supply, pooled batch rounding, first-lab bootstrap, pack starvation,
    seeded cycles, machine reuse and the four-furnace counters. Reject negative stock, double

@@ -21,6 +21,8 @@ import {
 import { checkBelts, handleBelts } from './ingest/belts.ts';
 import { checkInserters, handleInserters, inserterCapacityBonuses } from './ingest/inserters.ts';
 import { isNulliusStarterRepair } from './ingest/nullius.ts';
+import { digest, extractProgression } from './ingest/progression.ts';
+import { extractProgressionRules } from './ingest/progression-rules.ts';
 import { fromAirSuggestionStages } from '../src/compute/from-air.ts';
 import { singleStepVoidableResources } from '../src/compute/void-path.ts';
 import type {
@@ -56,7 +58,7 @@ const MACHINE_KEYS = [
 
 async function main() {
   const app = process.env.APP;
-  const so = resolve(app ?? '.', 'script-output');
+  const so = resolve(app ?? '.', process.env.SCRIPT_OUTPUT ?? 'script-output');
   const read = async (p: string): Promise<unknown> =>
     JSON.parse(await fs.readFile(resolve(so, p), 'utf-8'));
   const files = await fs.readdir(so);
@@ -69,7 +71,8 @@ async function main() {
       ]),
     ),
   );
-  const v = (await read('data-raw-dump.json')) as RawData;
+  const dump = await fs.readFile(resolve(so, 'data-raw-dump.json'), 'utf8');
+  const v = JSON.parse(dump) as RawData;
   const recipes = handleRecipes(v.recipe, locales);
   if (files.includes('ingredient-order.json')) {
     const order = z
@@ -207,11 +210,19 @@ async function main() {
   };
   const packed = packStaticData(staticData);
   const { recipes: packedRecipes, ...withoutRecipes } = packed;
+  const progression = extractProgression(
+    v,
+    locales,
+    packed,
+    digest(dump),
+    await extractProgressionRules(v, app ?? '.'),
+  );
   // A named dataset writes directly to its own asset directory. Keep the historical cwd output
   // names for existing regeneration commands.
   const outputDir = process.env.OUTPUT_DIR;
   if (outputDir) await fs.mkdir(outputDir, { recursive: true });
   await fs.writeFile(resolve(outputDir ?? '.', 'static.json'), JSON.stringify(withoutRecipes));
+  await fs.writeFile(resolve(outputDir ?? '.', 'progression.json'), JSON.stringify(progression));
   await fs.writeFile(
     resolve(outputDir ?? '.', outputDir ? 'recipes.json' : 'static-recipes.json'),
     JSON.stringify({ recipes: packedRecipes }),

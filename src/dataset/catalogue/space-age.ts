@@ -3,6 +3,7 @@ import type { StaticDataPacked } from '../../types.ts';
 import { decodeStaticData } from '../../data/decode-impl.ts';
 import { iconsFromSheet, preloadImage } from '../../data/icon-map.ts';
 import iconsUrl from '../../assets/dataset/space-age/icons.avif';
+import type { ProgressionData } from '../progression.ts';
 import type { DatasetInput } from '../types.ts';
 
 export async function spaceAge(): Promise<DatasetInput> {
@@ -18,6 +19,9 @@ export async function spaceAge(): Promise<DatasetInput> {
 
   if (typeof Image !== 'undefined') void preloadImage(iconsUrl);
   return {
+    loadProgression: async () =>
+      (await import('../../assets/dataset/space-age/progression.json'))
+        .default as unknown as ProgressionData,
     inserterPerformance: upstreamInserterPerformance,
     staticData: decodeStaticData(packed),
     iconMap: iconsFromSheet(iconsUrl, iconsJson.default, 896, 864),
